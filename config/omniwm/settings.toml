@@ -1147,7 +1147,7 @@ binding = "Unassigned"
 id = "mediaPrevious"
 
 [[hotkeys]]
-binding = "Unassigned"
+binding = "Option+P"
 id = "toggleShortcutPause"
 
 [[hotkeys]]
