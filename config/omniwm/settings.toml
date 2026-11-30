@@ -210,6 +210,21 @@ gridRow = 0
 monitorDisplayUUID = "03F2AB2B-CF48-4393-AEBC-781706EE3537"
 monitorName = "Studio Display"
 
+[[routing.arrangements]]
+id = "BFC6BE8D-ABD3-4E4E-9433-A2830BD0276B"
+
+[[routing.arrangements.monitors]]
+gridColumn = 1
+gridRow = 0
+monitorDisplayUUID = "B0F1E2DF-43A9-4B54-B3FC-DEAA47C43A60"
+monitorName = "DELL P4317Q"
+
+[[routing.arrangements.monitors]]
+gridColumn = 0
+gridRow = 0
+monitorDisplayUUID = "37D8832A-2D66-02CA-B9F7-8F30A301B230"
+monitorName = "Built-in Retina Display"
+
 [scratchpads]
 
 [scratchpads.labels]
