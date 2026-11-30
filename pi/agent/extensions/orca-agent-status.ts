@@ -660,11 +660,22 @@ export default function (pi): void {
   })
 
   if (isOmpRuntime() && typeof pi.registerCommand === 'function' && typeof pi.setModel === 'function') {
+    let latestModelRequest = 0
     pi.registerCommand('orca-model', {
       description: 'Switch the model selected in Orca',
       handler: async (selector, ctx) => {
-        const models = ctx.modelRegistry.getAvailable()
-        const model = models.find((candidate) => candidate.provider + '/' + candidate.id === selector.trim())
+        const request = ++latestModelRequest
+        const wanted = selector.trim()
+        const findModel = () => ctx.modelRegistry.getAvailable().find((candidate) => candidate.provider + '/' + candidate.id === wanted)
+        let model = findModel()
+        // Why: the picker lists models after discovery, but this session's registry may still be filling in.
+        if (!model && typeof ctx.modelRegistry.awaitBackgroundRefresh === 'function') {
+          if (ctx.modelRegistry.isBackgroundRefreshPending?.() !== false) ctx.ui.notify('Waiting for model discovery...', 'info')
+          await ctx.modelRegistry.awaitBackgroundRefresh()
+          // Why: a newer pick made while this one waited must win.
+          if (request !== latestModelRequest) return
+          model = findModel()
+        }
         if (!model) {
           ctx.ui.notify('Model is no longer available. Refresh the Orca model picker.', 'error')
           return
@@ -711,6 +722,7 @@ export default function (pi): void {
 
   onStatus('tool_execution_start', (event, ctx) => {
     updateRuntimeOmpSessionMetadata(ctx)
+    if (isOmpRuntime() && !isTurnInFlight()) return
     post('tool_execution_start', {
       tool_name: event.toolName,
       tool_input: sanitizeStatusToolInput(event.args),
@@ -719,6 +731,7 @@ export default function (pi): void {
 
   onStatus('tool_call', (event, ctx) => {
     updateRuntimeOmpSessionMetadata(ctx)
+    if (isOmpRuntime() && !isTurnInFlight()) return
     post('tool_call', {
       tool_name: event.toolName,
       tool_input: sanitizeStatusToolInput(event.input),
@@ -727,6 +740,7 @@ export default function (pi): void {
 
   onStatus('tool_execution_end', (event, ctx) => {
     updateRuntimeOmpSessionMetadata(ctx)
+    if (isOmpRuntime() && !isTurnInFlight()) return
     post('tool_execution_end', {
       tool_name: event.toolName,
     })
@@ -748,6 +762,7 @@ export default function (pi): void {
     post('tool_approval_resolved', {
       tool_name: event.toolName,
       approved: event.approved,
+      is_idle: !isTurnInFlight() && !isHeldByChildren(),
     })
   })
 
