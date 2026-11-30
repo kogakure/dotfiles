@@ -16,7 +16,8 @@
     "npm:pi-defender",
     "npm:pi-subagents",
     "npm:@plannotator/pi-extension",
-    "npm:@gotgenes/pi-anthropic-auth"
+    "npm:@gotgenes/pi-anthropic-auth",
+    "git:github.com/DietrichGebert/ponytail"
   ],
   "tuiMode": "fullscreen",
   "extensionChangelogVersions": {
