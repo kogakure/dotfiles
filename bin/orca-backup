@@ -1,0 +1,102 @@
+#!/bin/bash
+#
+# orca-backup
+# Backs up durable Orca configuration to the private/ submodule: each bot's
+# identity, instructions and memory. Credentials, generated hooks and task
+# artefacts are intentionally excluded.
+#
+# Usage: orca-backup [--dry-run] [--yes] [--allow-dirty]
+# Reads ~/.agentic-profile, falling back to legacy ~/.machine-profile.
+# Set with: agentic-set-profile work|personal
+
+set -euo pipefail
+
+# shellcheck source-path=SCRIPTDIR
+# shellcheck source=lib/common.sh
+. "$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh" || exit 1
+
+dotfiles_flags_init
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --dry-run) DOTFILES_DRY_RUN=1 ;;
+        -y | --yes) DOTFILES_ASSUME_YES=1 ;;
+        --allow-dirty) DOTFILES_ALLOW_DIRTY=1 ;;
+        -h | --help)
+            log_info "Usage: orca-backup [--dry-run] [--yes] [--allow-dirty]"
+            exit 0
+            ;;
+        *)
+            log_err "orca-backup: unknown argument: $1"
+            exit 1
+            ;;
+    esac
+    shift
+done
+
+ORCA_DIR="$HOME/.orca"
+DOTFILES=$(dotfiles_root)
+TIMESTAMP=$(date +%Y%m%d_%H%M%S)
+
+PROFILE=$(agentic_profile) || exit 1
+PROFILE_DIR="$DOTFILES/private/orca/$PROFILE"
+
+log_done "Starting Orca configuration backup..."
+log_field "Profile" "$PROFILE"
+log_field "Orca home" "$ORCA_DIR"
+
+if [ ! -d "$ORCA_DIR/bots" ]; then
+    log_skip "No bots in $ORCA_DIR — nothing to back up"
+    exit 0
+fi
+
+run mkdir -p "$PROFILE_DIR"
+
+# Every bot is backed up, not a fixed list: a bot created in the Orca UI should
+# land in the backup without an edit here. A bot deleted locally stays in the
+# backup, matching the no-prune rule in bin/lib/sync.sh.
+BOTS=""
+for bot_dir in "$ORCA_DIR"/bots/*/; do
+    [ -d "$bot_dir" ] || continue
+    bot_dir=${bot_dir%/}
+    bot=$(basename "$bot_dir")
+    BOTS="${BOTS} ${bot}"
+    dest="$PROFILE_DIR/bots/$bot"
+
+    log_step "Backing up bot: $bot"
+    backup_file "$bot_dir/bot.json" "$dest/bot.json"
+    backup_file "$bot_dir/AGENTS.md" "$dest/AGENTS.md"
+    backup_file "$bot_dir/CLAUDE.md" "$dest/CLAUDE.md"
+    backup_file "$bot_dir/SOUL.md" "$dest/SOUL.md"
+    backup_file "$bot_dir/MEMORY.md" "$dest/MEMORY.md"
+    backup_dir "$bot_dir/memory" "$dest/memory"
+done
+
+log_step "Creating backup manifest..."
+write_file "$PROFILE_DIR/BACKUP_INFO.txt" <<EOF
+Orca Configuration Backup
+=========================
+Timestamp:  $TIMESTAMP
+Hostname:   $(host_id)
+Profile:    $PROFILE
+Orca Home:  $ORCA_DIR
+Bots:      ${BOTS}
+
+Backed up, per bot under bots/<name>/:
+- bot.json (name, agent, avatar, members)
+- AGENTS.md, CLAUDE.md (instructions)
+- SOUL.md (persona)
+- MEMORY.md and memory/ (long-term memory and journal)
+
+Excluded (credentials, generated, or large task output):
+- linear-tokens/, bot-tool-credentials/, bots/*/.orca/bot-tools.json
+- linear-workspaces.json (recreated by signing in to Linear)
+- agent-hooks/ (rewritten by Orca on every launch)
+- bots/*/assets/ (per-ticket artefacts: reports, screenshots, zips)
+
+To restore, copy bots/<name>/ back into ~/.orca/bots/<name>/ while Orca is
+not running, then sign in to Linear and re-add bot tool credentials in Orca.
+EOF
+
+log_done "Backup complete!"
+log_info "  Profile dir: $PROFILE_DIR"
