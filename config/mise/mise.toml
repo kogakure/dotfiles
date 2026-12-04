@@ -77,8 +77,8 @@ atuin = { version = "18.25.1", os = ["macos/arm64", "linux"] }
 bat = "0.27.0"
 bat-extras = "2024.08.24"
 bun = "latest"
-claude = "2.1.332"
-codex = "0.172.0"
+claude = "2.1.335"
+codex = "0.173.0"
 cship = "1.8.3"
 delta = { version = "0.23.0", os = ["macos/arm64", "linux"] }
 "cargo:git-delta" = { version = "0.19.2", os = ["macos/x64"] }
@@ -93,26 +93,26 @@ gh = "2.106.0"
 git-lfs = "3.8.1"
 gitleaks = "8.30.1"
 go = "latest"
-grok = { version = "1.0.92", bin = "grok", platforms = { windows-arm64 = { bin = "grok.exe", url = "https://storage.googleapis.com/grok-build-public-artifacts/cli/grok-{{ version }}-windows-aarch64.exe" }, windows-x64 = { bin = "grok.exe", url = "https://storage.googleapis.com/grok-build-public-artifacts/cli/grok-{{ version }}-windows-x86_64.exe" } }, url = 'https://storage.googleapis.com/grok-build-public-artifacts/cli/grok-{{ version }}-{{ os() }}-{{ arch(arm64="aarch64", x64="x86_64") }}', version_list_url = "https://x.ai/cli/stable" }
+grok = { version = "1.0.100", bin = "grok", platforms = { windows-arm64 = { bin = "grok.exe", url = "https://storage.googleapis.com/grok-build-public-artifacts/cli/grok-{{ version }}-windows-aarch64.exe" }, windows-x64 = { bin = "grok.exe", url = "https://storage.googleapis.com/grok-build-public-artifacts/cli/grok-{{ version }}-windows-x86_64.exe" } }, url = 'https://storage.googleapis.com/grok-build-public-artifacts/cli/grok-{{ version }}-{{ os() }}-{{ arch(arm64="aarch64", x64="x86_64") }}', version_list_url = "https://x.ai/cli/stable" }
 herdr = "0.9.5"
 hunk = "0.25.0"
 hunkdiff = "0.25.0"
 jj = "0.47.1"
 jq = "1.8.2"
 lazydocker = "0.25.2"
-lazygit = "0.66.3"
+lazygit = "0.67.0"
 lazyssh = "0.3.0"
 lua = "latest"
-neovim = "0.12.6"
-node = "26.13.1"
+neovim = "0.12.7"
+node = "26.14.0"
 "npm:playwright-cli" = "latest"
 opencode = { version = "2.4.3", allow_builds = ["@opencode/cli"] }
-"npm:oxlint" = "1.93.0"
+"npm:oxlint" = "1.96.0"
 pandoc = "3.14"
 pi = "1.7.0"
-pnpm = { version = "12.23.0", os = ["macos/arm64", "linux"] }
+pnpm = { version = "12.25.1", os = ["macos/arm64", "linux"] }
 "npm:pnpm" = { version = "11.22.0", os = ["macos/x64"] }
-prettier = "3.10.1"
+prettier = "3.10.2"
 python = "latest"
 ripgrep = "16.0.0"
 ruby = "4.0.10"
@@ -123,7 +123,7 @@ starship = "1.27.0"
 superfile = "1.6.1"
 typst = "0.15.1"
 usage = "latest"
-uv = "0.13.10"
+uv = "0.13.12"
 worktrunk = { version = "0.83.0", workflow = "release.yaml" }
 yazi = "26.9.1"
 yq = "4.54.3"
