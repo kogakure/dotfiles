@@ -29,16 +29,14 @@ brew "ack"
 brew "readline"
 # Command-line interface for SQLite
 brew "sqlite"
+# General-purpose data compression with high compression ratio
+brew "xz"
 # Browser automation CLI for AI agents
 brew "agent-browser"
 # Plugin manager for zsh, inspired by antigen and antibody
 brew "antidote"
-# Library for manipulating PNG images
-brew "libpng"
 # YAML Parser
 brew "libyaml"
-# Cryptography and SSL/TLS Toolkit
-brew "openssl@3"
 # Text processor and publishing toolchain for AsciiDoc
 brew "asciidoctor"
 # GNU internationalization (i18n) and localization (l10n) library
@@ -47,6 +45,8 @@ brew "gettext"
 brew "bash"
 # Programmable completion for Bash 3.2
 brew "bash-completion"
+# Library for manipulating PNG images
+brew "libpng"
 # Low-level library for pixel manipulation
 brew "pixman"
 # Vector graphics library with cross-device output support
@@ -63,6 +63,8 @@ brew "bison"
 brew "btop"
 # Freely available high-quality data compressor
 brew "bzip2"
+# LLVM's OpenMP runtime library
+brew "libomp"
 # C routines to compute the Discrete Fourier Transform
 brew "fftw"
 # Console-based Audio Visualizer for ALSA
@@ -125,12 +127,6 @@ brew "exiftool"
 brew "sdl2-compat"
 # Play, record, convert, and stream select audio and video codecs
 brew "ffmpeg"
-# OCR (Optical Character Recognition) engine
-brew "tesseract"
-# High-performance, asynchronous messaging library
-brew "zeromq"
-# Play, record, convert, and stream audio and video
-brew "ffmpeg@6"
 # Create thumbnails for your video files
 brew "ffmpegthumbnailer"
 # macOS CLI for managing custom icons for files and folders
@@ -143,6 +139,8 @@ brew "fish"
 brew "fisher"
 # GNU compiler collection
 brew "gcc"
+# OCR (Optical Character Recognition) engine
+brew "tesseract"
 # Distributed revision control system
 brew "git"
 # Automatic git commit --fixup
@@ -203,8 +201,6 @@ brew "jless"
 brew "jpeg"
 # Handy way to save and run project-specific commands
 brew "just"
-# TUI for Jujutsu/jj
-brew "lazyjj"
 # Terminal file manager
 brew "lf"
 # JIT library for the GNU compiler collection
@@ -249,6 +245,8 @@ brew "ollama"
 brew "open-mpi"
 # General-purpose speech recognition model
 brew "openai-whisper"
+# Cryptography and SSL/TLS Toolkit
+brew "openssl@3"
 # Painless compression and decompression for your terminal
 brew "ouch"
 # 7-Zip (high compression file archiver) implementation
@@ -263,20 +261,12 @@ brew "pipx"
 brew "pngpaste"
 # Perl documentation generator
 brew "pod2man"
-# PDF rendering library (based on the xpdf-3.0 code base)
-brew "poppler"
-# Object-relational database system
-brew "postgresql@14"
 # Prettier daemon
 brew "prettierd"
 # Command-line interface for Proton Pass
 brew "proton-pass-cli"
 # Easily download, build, install, upgrade, and uninstall Python packages
 brew "python-setuptools"
-# Interpreted, interactive, object-oriented programming language
-brew "python@3.10"
-# Python interface to Tcl/Tk
-brew "python-tk@3.10"
 # File browser
 brew "ranger"
 # Reattach process (e.g., tmux) to background
@@ -326,7 +316,7 @@ brew "urlview"
 # Extremely fast Python package installer and resolver, written in Rust
 brew "uv"
 # Policy driven vetting of open source dependencies
-brew "vet", link: false
+brew "vet"
 # Your CLI home video recorder
 brew "vhs"
 # JavaScript toolchain manager for reproducible environments
@@ -349,6 +339,8 @@ brew "xmlto"
 brew "yarn"
 # Dumb downloader that scrapes the web
 brew "you-get"
+# High-performance, asynchronous messaging library
+brew "zeromq"
 # UNIX shell (command interpreter)
 brew "zsh"
 # Terminal UI for Code Reviews - review AI-generated diffs like a GitHub PR
@@ -425,8 +417,6 @@ cask "colemak-dh"
 cask "color-oracle"
 # Multi-platform client-side cloud file encryption tool
 cask "cryptomator"
-# Write, edit, and chat about your code with AI
-cask "cursor"
 # Command-line agent for Cursor
 cask "cursor-cli"
 # Disk space visualiser
@@ -445,17 +435,29 @@ cask "espanso"
 cask "figma"
 # Web browser
 cask "firefox"
+# Monospaced coding typeface with ligatures for programming operators
 cask "font-fira-code"
+# Fira Code patched with Nerd Fonts developer icons
 cask "font-fira-code-nerd-font"
+# Humanist sans serif typeface for Latin, Greek and Cyrillic
 cask "font-fira-sans"
+# Condensed sans serif typeface for Latin, Greek and Cyrillic
 cask "font-fira-sans-condensed"
+# Hack patched with Nerd Fonts developer icons
 cask "font-hack-nerd-font"
+# Duospaced writing typeface used in iA Writer
 cask "font-ia-writer-duo"
+# Monospaced writing typeface used in iA Writer
 cask "font-ia-writer-mono"
+# Writing typeface with four character widths for iA Writer
 cask "font-ia-writer-quattro"
+# Five monospaced coding families with matching character widths
 cask "font-monaspace"
+# Monaspace patched with Nerd Fonts developer icons
 cask "font-monaspice-nerd-font"
+# Monochrome emoji typeface with variable weight
 cask "font-noto-emoji"
+# Icon-only font providing Nerd Fonts symbols for terminal fallback
 cask "font-symbols-only-nerd-font"
 # Tool to measure the computer system's performance
 cask "geekbench"
@@ -471,6 +473,8 @@ cask "google-japanese-ime"
 cask "gpg-suite-no-mail"
 # Extensible coding agent for the terminal
 cask "grok-build"
+# Write, edit, and chat about your code with AI
+cask "grok-build-app"
 # Open-source video transcoder
 cask "handbrake-app"
 # Chromium-based web browser
@@ -501,8 +505,6 @@ cask "karabiner-elements"
 cask "keycastr"
 # ZSA keyboard firmware flasher
 cask "keymapp"
-# Official client for LBRY, a decentralised file-sharing and payment network
-cask "lbry"
 # Wallet desktop application to maintain multiple cryptocurrencies
 cask "ledger-wallet"
 # App to manage software development and track bugs
@@ -557,6 +559,8 @@ cask "raindropio"
 cask "raycast"
 # Save articles to read, highlight key content, and organise notes for review
 cask "reader"
+# Terminal multiplexer with persistent sessions
+cask "rex-app"
 # Build, run, and govern agents across the software development lifecycle
 cask "docker/tap/sbx", trusted: true
 # Store SSH keys in the Secure Enclave
@@ -589,6 +593,8 @@ cask "telegram-desktop"
 cask "the-unarchiver"
 # To-do & task list manager
 cask "ticktick"
+# Application launcher and productivity tool
+cask "tinycast"
 # Web browser focusing on security
 cask "tor-browser"
 # File transfer application
@@ -724,6 +730,7 @@ uv "posting"
 npm "@agentclientprotocol/claude-agent-acp"
 npm "@devcontainers/cli"
 npm "@earendil-works/pi-coding-agent"
+npm "@kogakure/hotaru"
 npm "@nqbao/pi-sandbox"
 npm "@plannotator/pi-extension"
 npm "@playwright/cli"
