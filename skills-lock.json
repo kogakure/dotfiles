@@ -1,20 +1,21 @@
 {
   "skills": {
     "dotfiles-weekly-commit": {
-      "commit": "3c5eb1fca26bae951cae0c5d378a7fc1667fffa7",
-      "computedHash": "ecf80ac69c52e4cda4f44acb382eab32d3b3540b3c650fc543f0658f7d4ec0a4",
+      "commit": "a03da7fe1ede2223bca471fa9f68b349c3da37aa",
+      "computedHash": "223fd58b36f443ecebe6636180639ed8c1f94d6a0c433ab25c4c061e7de30a2d",
       "skillPath": "dotfiles-weekly-commit/SKILL.md",
       "source": "kogakure/skills-private",
       "sourceType": "github"
     },
     "git-commit": {
-      "computedHash": "",
+      "commit": "43a11657b19afaa96568f4736a14f80583b8f583",
+      "computedHash": "90716f49501831c6c0679509b295495021eae83923d6a39035ce7c2d9cd2e8f2",
       "skillPath": "skills/git-commit/SKILL.md",
       "source": "github/awesome-copilot",
       "sourceType": "github"
     },
     "writing-style": {
-      "commit": "3c5eb1fca26bae951cae0c5d378a7fc1667fffa7",
+      "commit": "a03da7fe1ede2223bca471fa9f68b349c3da37aa",
       "computedHash": "bb4279fa4299682e3706b2120759f69cbadb19e26b5bd9d6ed70548c8363cd4d",
       "skillPath": "writing-style/SKILL.md",
       "source": "kogakure/skills-private",

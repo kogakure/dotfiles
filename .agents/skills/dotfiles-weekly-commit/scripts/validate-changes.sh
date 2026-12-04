@@ -130,11 +130,21 @@ check_secrets() { # file in-head(0|1)
     fi
 }
 
+# Paths are read NUL-separated: without -z git quotes any path holding
+# non-ASCII or special characters ("caf\303\251.json"), the quoted name does
+# not exist on disk, and the file would be skipped unchecked.
 checked=0
-while IFS= read -r f; do
+while IFS= read -r -d '' f; do
     [ -n "$f" ] || continue
-    [ -f "$f" ] || continue # deleted, or a submodule pointer
+    if [ ! -e "$f" ] && [ ! -L "$f" ]; then
+        # Deleted files exist in HEAD and are counted below; anything else
+        # that cannot be found was not checked, which must not pass silently.
+        git cat-file -e "HEAD:$f" 2>/dev/null && continue
+        report FAIL PATH "$f" "listed as changed but not found on disk — not checked"
+        continue
+    fi
     [ -L "$f" ] && continue
+    [ -d "$f" ] && continue # a submodule pointer; validated in its own run
     checked=$((checked + 1))
     in_head=1
     git cat-file -e "HEAD:$f" 2>/dev/null || in_head=0
@@ -146,15 +156,13 @@ while IFS= read -r f; do
     grep -Iq . "$f" 2>/dev/null || continue # text files only from here on
     is_list_file "$f" && check_duplicates "$f" "$in_head"
     check_secrets "$f" "$in_head"
-done <<EOF
-$(
-    git diff --name-only HEAD --
-    git ls-files --others --exclude-standard
+done < <(
+    git diff --name-only -z HEAD --
+    git ls-files -z --others --exclude-standard
 )
-EOF
 
 # Mass deletions, grouped by the first two path components.
-deleted=$(git diff --name-only --diff-filter=D HEAD -- |
+deleted=$(git -c core.quotePath=false diff --name-only --diff-filter=D HEAD -- |
     awk -F/ '{ print (NF > 2 ? $1 "/" $2 : $1) }' | sort | uniq -c |
     awk -v t="$delete_threshold" '$1 > t')
 if [ -n "$deleted" ]; then
