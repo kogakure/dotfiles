@@ -368,6 +368,8 @@ brew "joshmedeski/sesh/sesh"
 brew "kdlbs/kandev/kandev", trusted: true
 # Sound and music editor
 cask "ableton-live-lite"
+# AeroSpace is an i3-like tiling window manager for macOS
+cask "nikitabobko/tap/aerospace"
 # Image editing and design software
 cask "affinity"
 # Memory training application
@@ -384,8 +386,6 @@ cask "balenaetcher"
 cask "bartender"
 # Compact TeX distribution as alternative to the full TeX Live / MacTeX
 cask "basictex"
-# Agentic-first issue tracker
-cask "hmans/beans/beans"
 # Edit and manage bibliographies
 cask "bibdesk"
 # 3D creation suite
@@ -410,8 +410,6 @@ cask "colemak-dh"
 cask "color-oracle"
 # Multi-platform client-side cloud file encryption tool
 cask "cryptomator"
-# Write, edit, and chat about your code with AI
-cask "cursor"
 # Disk space visualiser
 cask "daisydisk"
 # Browser for SQLite databases
@@ -428,17 +426,29 @@ cask "eagle"
 cask "emacs-app"
 # Web browser
 cask "firefox"
+# Monospaced coding typeface with ligatures for programming operators
 cask "font-fira-code"
+# Fira Code patched with Nerd Fonts developer icons
 cask "font-fira-code-nerd-font"
+# Humanist sans serif typeface for Latin, Greek and Cyrillic
 cask "font-fira-sans"
+# Condensed sans serif typeface for Latin, Greek and Cyrillic
 cask "font-fira-sans-condensed"
+# Hack patched with Nerd Fonts developer icons
 cask "font-hack-nerd-font"
+# Duospaced writing typeface used in iA Writer
 cask "font-ia-writer-duo"
+# Monospaced writing typeface used in iA Writer
 cask "font-ia-writer-mono"
+# Writing typeface with four character widths for iA Writer
 cask "font-ia-writer-quattro"
+# Five monospaced coding families with matching character widths
 cask "font-monaspace"
+# Monaspace patched with Nerd Fonts developer icons
 cask "font-monaspice-nerd-font"
+# Monochrome emoji typeface with variable weight
 cask "font-noto-emoji"
+# Icon-only font providing Nerd Fonts symbols for terminal fallback
 cask "font-symbols-only-nerd-font"
 # Tool to measure the computer system's performance
 cask "geekbench"
@@ -456,10 +466,14 @@ cask "gpg-suite-no-mail"
 cask "grok-bot"
 # Extensible coding agent for the terminal
 cask "grok-build"
+# Write, edit, and chat about your code with AI
+cask "grok-build-app"
 # Open-source video transcoder
 cask "handbrake-app"
 # Chromium-based web browser
 cask "helium-browser"
+# Desktop app for terminals and coding agents
+cask "herdr-app"
 # Local voice dictation
 cask "anomalyco/tap/hex", trusted: true
 # Create presentation slides from a Markdown document
