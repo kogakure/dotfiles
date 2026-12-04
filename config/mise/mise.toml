@@ -66,10 +66,10 @@
 
 # cship is a GitHub release with no brew formula and no registry entry, so it
 # was installed by hand at ~/.local/bin and reproduced on a fresh machine only
-# by remembering to (SI-86). The alias gives the ubi backend a short name, so
+# by remembering to (SI-86). The alias gives the github backend a short name, so
 # the tools entry below stays readable and `mise where cship` resolves.
 [tool_alias]
-cship = "ubi:stephenleo/cship"
+cship = "github:stephenleo/cship"
 
 [tools]
 atuin = { version = "18.25.1", os = ["macos/arm64", "linux"] }
