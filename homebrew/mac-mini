@@ -11,7 +11,6 @@ tap "f/textream", trusted: true
 tap "felixkratz/formulae", trusted: true
 tap "gabrie30/utils", trusted: true
 tap "gaurav-gosain/tap", "https://github.com/Gaurav-Gosain/homebrew-tap"
-tap "hmans/beans", trusted: true
 tap "homebrew/bundle"
 tap "homebrew/services"
 tap "joshmedeski/sesh", trusted: true
@@ -732,7 +731,6 @@ uv "jiratui"
 uv "posting"
 npm "@agentclientprotocol/claude-agent-acp"
 npm "@devcontainers/cli"
-npm "@earendil-works/pi-coding-agent"
 npm "@nqbao/pi-sandbox"
 npm "@plannotator/pi-extension"
 npm "@playwright/cli"
@@ -747,7 +745,6 @@ npm "fast-cli"
 npm "json-server"
 npm "jsonlint"
 npm "neovim"
-npm "pageres-cli"
 npm "pi-agent-browser-native"
 npm "pi-defender"
 npm "pi-subagents"
