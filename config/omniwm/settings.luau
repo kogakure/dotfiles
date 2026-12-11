@@ -105,6 +105,7 @@ local settings: OmniWMSettings = {
             id = "5A431D4C-8D6B-4C3F-9E2F-C006285FB47E",
             initialContainerPrimarySpan = 0.5,
             layout = "float",
+            appNameSubstring = "DaisyDisk",
         },
         {
             bundleId = "io.zsa.keymapp",
