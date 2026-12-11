@@ -4,10 +4,40 @@
 let warnedBadEndpoint = false
 // Pi awaits handlers; deliver asynchronously with bounded pending state to avoid blocking turns.
 const HOOK_POST_TIMEOUT_MS = 1000
-type HookPost = { hookEventName: string; extra: Record<string, unknown>; metadata: Record<string, unknown>; ompRuntime: boolean; revision: number; attempts: number; delivered: boolean; final?: boolean }
-type HookPostQueue = { activePost: HookPost | null; pendingPost: HookPost | null; latestPost: HookPost | null; finalPosts: HookPost[]; finalRetryTimer: ReturnType<typeof setTimeout> | null; postRevision: number; retryTimer: ReturnType<typeof setTimeout> | null }
+const MAX_CACHED_TOOL_INPUTS = 64
+const MAX_CACHED_TOOL_INPUT_BYTES = 262144
+const MAX_COMPLETED_TOOL_RESULTS = 128
+const toolInputsByCallId = new Map<string, { value: unknown; bytes: number }>()
+let cachedToolInputBytes = 0
+const completedToolResultCallIds = new Set<string>()
+
+function estimateJsonBytes(value: unknown): number {
+  try {
+    return Buffer.byteLength(JSON.stringify(value) ?? '')
+  } catch {
+    return MAX_CACHED_TOOL_INPUT_BYTES + 1
+  }
+}
+
+function clearToolCallInputState(): void {
+  toolInputsByCallId.clear()
+  cachedToolInputBytes = 0
+  completedToolResultCallIds.clear()
+}
+
+const MAX_ORDERED_POSTS = 64
+const MAX_ORDERED_POST_BYTES = 262144
+const MAX_FINAL_POSTS = 16
+const COALESCABLE_ORDERED_EVENTS = new Set(['subagents_update', 'message_end', 'tool_execution_start'])
+const CRITICAL_ORDERED_EVENTS = new Set(['agent_end', 'tool_approval_requested', 'tool_approval_resolved', 'plan_review_requested', 'plan_review_resolved', 'ui_prompt_start', 'ui_prompt_end'])
+type HookPost = { hookEventName: string; extra: Record<string, unknown>; metadata: Record<string, unknown>; ompRuntime: boolean; revision: number; attempts: number; delivered: boolean; final?: boolean; fromOrdered?: boolean; bytes?: number }
+type HookPostQueue = { activePost: HookPost | null; pendingPost: HookPost | null; latestPost: HookPost | null; finalPosts: HookPost[]; orderedPosts?: HookPost[]; orderedBytes?: number; pluginToolHooksWanted?: boolean; drain?: () => void; finalRetryTimer: ReturnType<typeof setTimeout> | null; postRevision: number; retryTimer: ReturnType<typeof setTimeout> | null }
 declare global { var __orcaPiStatusPostQueue: HookPostQueue | undefined }
-const postQueue: HookPostQueue = globalThis.__orcaPiStatusPostQueue ??= { activePost: null, pendingPost: null, latestPost: null, finalPosts: [], finalRetryTimer: null, postRevision: 0, retryTimer: null }
+const postQueue: HookPostQueue = globalThis.__orcaPiStatusPostQueue ??= { activePost: null, pendingPost: null, latestPost: null, finalPosts: [], orderedPosts: [], orderedBytes: 0, pluginToolHooksWanted: false, finalRetryTimer: null, postRevision: 0, retryTimer: null }
+const adoptedLegacyActivePost = postQueue.activePost !== null && typeof postQueue.drain !== 'function'
+postQueue.orderedPosts ??= []
+postQueue.orderedBytes ??= 0
+postQueue.pluginToolHooksWanted ??= false
 
 function cancelPostRetry(): void {
   if (postQueue.retryTimer !== null) clearTimeout(postQueue.retryTimer)
@@ -16,19 +46,92 @@ function cancelPostRetry(): void {
 
 // Queued posts build their body later and already include newer state.
 function hasQueuedPost(): boolean {
-  return postQueue.pendingPost !== null || postQueue.retryTimer !== null
+  return postQueue.pendingPost !== null || (postQueue.orderedPosts?.length ?? 0) > 0 || postQueue.retryTimer !== null
+}
+
+function pushFinalPost(post: HookPost): void {
+  post.final = true
+  post.fromOrdered = false
+  if (postQueue.finalPosts.length >= MAX_FINAL_POSTS) {
+    const dropIdx = postQueue.finalPosts[0] === postQueue.activePost ? 1 : 0
+    if (dropIdx < postQueue.finalPosts.length) postQueue.finalPosts.splice(dropIdx, 1)
+  }
+  postQueue.finalPosts.push(post)
+}
+
+function removeOrderedAt(queue: HookPost[], index: number): void {
+  const [removed] = queue.splice(index, 1)
+  if (removed) postQueue.orderedBytes = Math.max(0, (postQueue.orderedBytes ?? 0) - (removed.bytes ?? 0))
+}
+
+function trimOrderedPostExtra(extra: Record<string, unknown>, bytes: number): { extra: Record<string, unknown>; bytes: number } {
+  if (bytes <= MAX_ORDERED_POST_BYTES) return { extra, bytes }
+  const slim: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(extra)) {
+    if (key === 'tool_input') continue
+    slim[key] = typeof value === 'string' && value.length > 65536 ? Buffer.from(value.slice(0, 65536), 'utf8').toString('utf8') : value
+  }
+  const slimBytes = estimateJsonBytes(slim)
+  return slimBytes <= MAX_ORDERED_POST_BYTES ? { extra: slim, bytes: slimBytes } : { extra: {}, bytes: 2 }
+}
+
+function evictOrderedToBudget(queue: HookPost[], reserveCount: number, reserveBytes: number, protectHead: boolean): void {
+  const startIdx = protectHead && queue.length > 0 ? 1 : 0
+  while (queue.length + reserveCount > MAX_ORDERED_POSTS || (postQueue.orderedBytes ?? 0) + reserveBytes > MAX_ORDERED_POST_BYTES) {
+    if (queue.length === 0) break
+    let dropIdx = -1
+    for (let i = startIdx; i < queue.length; i++) {
+      if (!CRITICAL_ORDERED_EVENTS.has(queue[i].hookEventName)) { dropIdx = i; break }
+    }
+    if (dropIdx < 0) dropIdx = startIdx < queue.length ? startIdx : 0
+    if (dropIdx === 0 && postQueue.retryTimer !== null) cancelPostRetry()
+    removeOrderedAt(queue, dropIdx)
+  }
+}
+
+function enqueueOrderedPost(entry: HookPost): void {
+  const queue = (postQueue.orderedPosts ??= [])
+  const trimmed = trimOrderedPostExtra(entry.extra, estimateJsonBytes(entry.extra))
+  entry.extra = trimmed.extra
+  entry.bytes = trimmed.bytes
+  const tail = queue[queue.length - 1]
+  if (tail && tail.hookEventName === entry.hookEventName && COALESCABLE_ORDERED_EVENTS.has(entry.hookEventName)) {
+    removeOrderedAt(queue, queue.length - 1)
+  }
+  evictOrderedToBudget(queue, 1, trimmed.bytes, postQueue.retryTimer !== null)
+  queue.push(entry)
+  postQueue.orderedBytes = (postQueue.orderedBytes ?? 0) + trimmed.bytes
+}
+
+function disablePluginToolHooks(): void {
+  postQueue.pluginToolHooksWanted = false
+  clearToolCallInputState()
+  const ordered = postQueue.orderedPosts ?? []
+  if (ordered.length === 0) return
+  const last = ordered[ordered.length - 1]
+  postQueue.orderedPosts = []
+  postQueue.orderedBytes = 0
+  if (!postQueue.pendingPost && last) {
+    const extra = last.hookEventName === 'tool_execution_end' ? { tool_name: last.extra.tool_name, ...(last.extra.ui_prompt_active === true ? { ui_prompt_active: true } : {}) } : last.extra
+    const collapsed = { ...last, extra, fromOrdered: false, bytes: undefined }
+    postQueue.pendingPost = collapsed
+    if (postQueue.latestPost === last) postQueue.latestPost = collapsed
+  }
 }
 
 function resetPostQueue(): void {
   cancelPostRetry()
+  clearToolCallInputState()
   postQueue.postRevision++
-  for (const post of [postQueue.activePost, postQueue.pendingPost, postQueue.latestPost]) {
+  const ordered = postQueue.orderedPosts ?? []
+  for (const post of [postQueue.activePost, ...ordered, postQueue.pendingPost, postQueue.latestPost]) {
     if (!post || post.hookEventName !== 'agent_end' || post.delivered || post.final) continue
-    post.final = true
-    postQueue.finalPosts.push(post)
+    pushFinalPost(post)
   }
   postQueue.pendingPost = null
   postQueue.latestPost = null
+  postQueue.orderedPosts = []
+  postQueue.orderedBytes = 0
   drainPosts()
 }
 
@@ -45,10 +148,19 @@ function retireTurnCompletionPosts(metadata: Record<string, unknown>): void {
 }
 
 function drainPosts(): void {
-  if (postQueue.activePost || postQueue.finalRetryTimer !== null) return
-  const next = postQueue.finalPosts[0] ?? postQueue.pendingPost
+  if (postQueue.activePost || postQueue.finalRetryTimer !== null || postQueue.retryTimer !== null) return
+  const ordered = (postQueue.orderedPosts ??= [])
+  let next: HookPost | undefined
+  if (postQueue.finalPosts.length > 0) {
+    next = postQueue.finalPosts[0]
+  } else if (ordered.length > 0) {
+    next = ordered[0]
+    removeOrderedAt(ordered, 0)
+  } else if (postQueue.pendingPost) {
+    next = postQueue.pendingPost
+    postQueue.pendingPost = null
+  }
   if (!next) return
-  if (!next.final) postQueue.pendingPost = null
   postQueue.activePost = next
   void postOnce(next.hookEventName, next.extra, next.metadata, next.ompRuntime, next.final === true)
     .then(() => {
@@ -64,29 +176,59 @@ function drainPosts(): void {
         }
         postQueue.finalRetryTimer = setTimeout(() => {
           postQueue.finalRetryTimer = null
-          drainPosts()
+          ;(postQueue.drain ?? drainPosts)()
         }, 250 * 2 ** next.attempts++)
         if (typeof postQueue.finalRetryTimer.unref === 'function') postQueue.finalRetryTimer.unref()
         return
       }
-      if (!next.ompRuntime || next.revision !== postQueue.postRevision) return
+      if (!next.ompRuntime) return
+      if (next.fromOrdered && ordered !== postQueue.orderedPosts) return
+      const mustRetryOrdered = next.fromOrdered === true && ((ordered.length === 0 && !postQueue.pendingPost && next.revision === postQueue.postRevision) || CRITICAL_ORDERED_EVENTS.has(next.hookEventName))
+      if (!mustRetryOrdered && next.revision !== postQueue.postRevision) return
+      if (next.fromOrdered && !mustRetryOrdered) return
       if (next.attempts >= 3) {
         console.warn('[orca-pi-status] hook delivery failed after retries:', next.hookEventName)
         return
       }
       const delay = 250 * 2 ** next.attempts++
+      cancelPostRetry()
+      if (next.fromOrdered) {
+        const trimmed = trimOrderedPostExtra(next.extra, next.bytes ?? estimateJsonBytes(next.extra))
+        next.extra = trimmed.extra
+        next.bytes = trimmed.bytes
+        ordered.unshift(next)
+        postQueue.orderedBytes = (postQueue.orderedBytes ?? 0) + trimmed.bytes
+        evictOrderedToBudget(ordered, 0, 0, true)
+      }
       postQueue.retryTimer = setTimeout(() => {
         postQueue.retryTimer = null
-        if (next.revision !== postQueue.postRevision) return
-        postQueue.pendingPost = next
-        drainPosts()
+        if (!next.fromOrdered) {
+          if (next.revision !== postQueue.postRevision) return
+          postQueue.pendingPost = next
+        }
+        ;(postQueue.drain ?? drainPosts)()
       }, delay)
       if (typeof postQueue.retryTimer.unref === 'function') postQueue.retryTimer.unref()
     })
     .finally(() => {
       postQueue.activePost = null
-      drainPosts()
+      ;(postQueue.drain ?? drainPosts)()
     })
+}
+postQueue.drain = drainPosts
+if (adoptedLegacyActivePost) {
+  let legacyTicks = 0
+  const handoffLegacyDrain = (): void => {
+    if (postQueue.activePost === null) {
+      ;(postQueue.drain ?? drainPosts)()
+      return
+    }
+    if (++legacyTicks >= 40) return
+    const t = setTimeout(handoffLegacyDrain, 25)
+    if (typeof t.unref === 'function') t.unref()
+  }
+  const t = setTimeout(handoffLegacyDrain, 25)
+  if (typeof t.unref === 'function') t.unref()
 }
 
 let piUiPromptDepth = 0
@@ -120,6 +262,11 @@ type SubagentDetail = { agentType?: string; description?: string; startedAt: num
 type SubagentRoster = { active: Set<string>; exited?: Set<string>; details?: Map<string, SubagentDetail>; waiting: boolean; ownsPane?: boolean; runGeneration?: number; endedRunGeneration?: number; completionPostedGeneration?: number; parked?: Map<string, Map<string, SubagentDetail>>; onEvent?: (event: unknown, forcedStatus?: string) => void; listener?: (event: unknown) => void; onRunnerExit?: (event: unknown) => void; runnerExitListener?: (event: unknown) => void; runnerExitCheck?: ReturnType<typeof setTimeout> | null; onRunnerExitSettled?: () => void; heldTurnRepostCheck?: ReturnType<typeof setTimeout> | null; lastChildEventAt?: number }
 const HOOK_BODY_BUDGET_BYTES = 500000
 const SUBAGENTS_FIELD_BYTES = Buffer.byteLength(',"subagents":[]')
+const NATIVE_CHAT_ROSTER_MAX_BYTES = 262144
+const NATIVE_CHAT_ROSTER_MAX_ENTRIES = 256
+const NATIVE_CHAT_ENDED_RESERVE_BYTES = 53264
+const NATIVE_CHAT_SUBAGENTS_BUDGET_BYTES = NATIVE_CHAT_ROSTER_MAX_BYTES - 1 - NATIVE_CHAT_ENDED_RESERVE_BYTES
+const NATIVE_CHAT_ENDED_FIELD_BYTES = Buffer.byteLength(',"ended":{}')
 let subagentRoster: SubagentRoster | null = null
 
 function isVisibleSubagent(roster: SubagentRoster, id: string): boolean {
@@ -134,12 +281,19 @@ function subagentPreview(value: string | undefined, maxLength: number): string |
   return preview || undefined
 }
 
-function subagentPayload(byteBudget: number): Record<string, unknown> {
+function isNativeChatSubagentId(id: string): boolean {
+  const trimmed = id.trim()
+  return trimmed.length > 0 && trimmed.length <= 64 && !/[\x00-\x1f\x7f]/.test(trimmed) && !trimmed.startsWith('command:')
+}
+
+function subagentPayload(byteBudget: number, maxEntries = Infinity, idFilter?: (id: string) => boolean): Record<string, unknown> {
   if (!subagentRoster) return {}
   const subagents: Record<string, unknown>[] = []
   let bytes = SUBAGENTS_FIELD_BYTES
   for (const id of subagentRoster.active) {
+    if (subagents.length >= maxEntries) break
     if (!isVisibleSubagent(subagentRoster, id)) continue
+    if (idFilter && !idFilter(id)) continue
     const detail = subagentRoster.details?.get(id)
     const agentType = subagentPreview(detail?.agentType, 40)
     const description = subagentPreview(detail?.description, 160)
@@ -154,6 +308,7 @@ function subagentPayload(byteBudget: number): Record<string, unknown> {
 
 let nativeChatUi: { setStatus?: (key: string, text: string | undefined) => void } | null = null
 const nativeChatEndings = new Map<string, string>()
+let nativeChatLastLive = new Set<string>()
 let nativeChatRosterText = ''
 let nativeChatPublishQueued = false
 function captureNativeChatUi(ctx): void {
@@ -164,10 +319,29 @@ function nativeChatRosterChanged(): void {
   nativeChatPublishQueued = true
   void Promise.resolve().then(() => {
     nativeChatPublishQueued = false
-    const ended = nativeChatEndings.size > 0 ? { ended: Object.fromEntries(nativeChatEndings) } : {}
+    const pendingEndings = new Map(nativeChatEndings)
     nativeChatEndings.clear()
-    const text = JSON.stringify({ subagents: [], ...subagentPayload(Infinity), ...ended })
+    const subagents = (subagentPayload(NATIVE_CHAT_SUBAGENTS_BUDGET_BYTES, NATIVE_CHAT_ROSTER_MAX_ENTRIES, isNativeChatSubagentId).subagents as { id: string }[] | undefined) ?? []
+    const nextLive = new Set(subagents.map((row) => row.id))
+    const baseText = JSON.stringify({ subagents })
+    let bytes = Buffer.byteLength(baseText)
+    const endedEntries: [string, string][] = []
+    const appendEnding = (id: string, status: string): void => {
+      if (endedEntries.length >= NATIVE_CHAT_ROSTER_MAX_ENTRIES || nextLive.has(id) || id !== id.trim() || !isNativeChatSubagentId(id)) return
+      const entryBytes = Buffer.byteLength(JSON.stringify(id) + ':' + JSON.stringify(status)) + (endedEntries.length === 0 ? NATIVE_CHAT_ENDED_FIELD_BYTES : 1)
+      if (bytes + entryBytes > NATIVE_CHAT_ROSTER_MAX_BYTES) return
+      bytes += entryBytes
+      endedEntries.push([id, status])
+    }
+    for (const [id, status] of pendingEndings) {
+      if (nativeChatLastLive.has(id)) appendEnding(id, status)
+    }
+    for (const [id, status] of pendingEndings) {
+      if (!nativeChatLastLive.has(id)) appendEnding(id, status)
+    }
+    const text = endedEntries.length > 0 ? JSON.stringify({ subagents, ended: Object.fromEntries(endedEntries) }) : baseText
     if (text === nativeChatRosterText) return
+    nativeChatLastLive = nextLive
     nativeChatRosterText = text
     try {
       nativeChatUi?.setStatus?.('orca-subagents', text)
@@ -300,20 +474,45 @@ function post(hookEventName: string, extra: Record<string, unknown> = {}, final 
   const ompRuntime = isOmpRuntime()
   const metadata = getPostSessionMetadata(ompRuntime)
   if (final) {
-    postQueue.finalPosts.push({ revision: postQueue.postRevision, attempts: 0, delivered: false, hookEventName, extra, metadata, ompRuntime, final })
+    pushFinalPost({ revision: postQueue.postRevision, attempts: 0, delivered: false, hookEventName, extra, metadata, ompRuntime, final })
+    drainPosts()
+    return
+  }
+  // New turns supersede same-session completions preserved across reload.
+  if (hookEventName === 'before_agent_start' || hookEventName === 'agent_start') retireTurnCompletionPosts(metadata)
+  // Model changes must not erase an unacknowledged completion in the latest-only slot.
+  const previousCompletion = postQueue.latestPost?.hookEventName === 'agent_end' && !postQueue.latestPost.delivered && postQueue.latestPost.metadata.session_id === metadata.session_id
+  const resolvedExtra = { ...extra, ...(!ompRuntime && piUiPromptDepth > 0 ? { ui_prompt_active: true } : {}) }
+  const resolvedEventName = ompRuntime && hookEventName === 'model_select' && previousCompletion ? 'agent_end' : hookEventName
+  if (postQueue.pluginToolHooksWanted) {
+    if ((postQueue.orderedPosts?.length ?? 0) === 0) cancelPostRetry()
+    if (postQueue.pendingPost) {
+      enqueueOrderedPost({ ...postQueue.pendingPost, fromOrdered: true })
+      postQueue.pendingPost = null
+    }
+    const entry: HookPost = {
+      revision: ++postQueue.postRevision,
+      attempts: 0,
+      delivered: false,
+      hookEventName: resolvedEventName,
+      extra: resolvedExtra,
+      metadata,
+      ompRuntime,
+      fromOrdered: true,
+    }
+    enqueueOrderedPost(entry)
+    postQueue.latestPost = entry
     drainPosts()
     return
   }
   cancelPostRetry()
-  if (hookEventName === 'before_agent_start' || hookEventName === 'agent_start') retireTurnCompletionPosts(metadata)
-// Model changes must not erase an unacknowledged completion in the latest-only slot.
-  const previousCompletion = postQueue.latestPost?.hookEventName === 'agent_end' && !postQueue.latestPost.delivered && postQueue.latestPost.metadata.session_id === metadata.session_id
   postQueue.pendingPost = {
     revision: ++postQueue.postRevision,
     attempts: 0,
     delivered: false,
-    hookEventName: ompRuntime && hookEventName === 'model_select' && previousCompletion ? 'agent_end' : hookEventName,
-    extra: { ...extra, ...(!ompRuntime && piUiPromptDepth > 0 ? { ui_prompt_active: true } : {}) },
+    hookEventName: resolvedEventName,
+    // Every coalesced snapshot must retain current modal state.
+    extra: resolvedExtra,
     metadata,
     ompRuntime,
   }
@@ -366,10 +565,14 @@ async function postOnce(
       timeoutPromise,
     ])
     if (!response.ok) throw new Error('Orca hook HTTP ' + response.status)
+    const wantedHeader = response.headers?.get?.('x-orca-tool-hooks')
+    if (wantedHeader === '1') postQueue.pluginToolHooksWanted = true
+    else if (wantedHeader === '0') disablePluginToolHooks()
   } catch (error) {
-    // After WSL loopback failure, retry through host curl.exe.
+    // After WSL loopback failure, retry through host curl.exe; WSL fallback does not support plugin tool hooks.
     if (!isWslRuntime()) throw error
     await postViaWindowsCurl(body, ompRuntime)
+    disablePluginToolHooks()
   } finally {
     if (timeout) clearTimeout(timeout)
   }
@@ -766,6 +969,7 @@ export default function (pi): void {
     syncHeldTurnRepostCheck()
     // Reload replaces registration without ending the turn; preserve status and unread state.
     if (event.reason === 'reload') return
+    clearToolCallInputState()
     post('session_start')
     replyFinishedAt = undefined
     restoreParkedSubagents()
@@ -788,29 +992,128 @@ export default function (pi): void {
     post('agent_start')
   })
 
+  function readToolCallId(event: unknown, key: string): string | undefined {
+    if (!event || typeof event !== 'object') return undefined
+    const value = (event as Record<string, unknown>)[key]
+    return typeof value === 'string' && value.length > 0 ? (value.length > 256 ? Buffer.from(value.slice(0, 256), 'utf8').toString('utf8') : value) : undefined
+  }
+
+  function toolCallIdentity(toolCallId?: string, parentToolCallId?: string): Record<string, string> {
+    return {
+      ...(toolCallId ? { tool_call_id: toolCallId } : {}),
+      ...(parentToolCallId ? { parent_tool_call_id: parentToolCallId } : {}),
+    }
+  }
+
+  function deleteCachedToolInput(toolCallId: string): void {
+    const prev = toolInputsByCallId.get(toolCallId)
+    if (!prev) return
+    toolInputsByCallId.delete(toolCallId)
+    cachedToolInputBytes = Math.max(0, cachedToolInputBytes - prev.bytes)
+  }
+
+  function rememberToolInput(toolCallId: string | undefined, input: unknown): void {
+    if (!toolCallId || input === undefined) return
+    const bytes = Buffer.byteLength(toolCallId) + estimateJsonBytes(input)
+    if (bytes > MAX_CACHED_TOOL_INPUT_BYTES) return
+    deleteCachedToolInput(toolCallId)
+    while (toolInputsByCallId.size >= MAX_CACHED_TOOL_INPUTS || cachedToolInputBytes + bytes > MAX_CACHED_TOOL_INPUT_BYTES) {
+      const oldest = toolInputsByCallId.keys().next().value
+      if (oldest === undefined) break
+      deleteCachedToolInput(oldest)
+    }
+    toolInputsByCallId.set(toolCallId, { value: input, bytes })
+    cachedToolInputBytes += bytes
+  }
+
+  function takeToolInput(toolCallId: string | undefined): unknown {
+    if (!toolCallId) return undefined
+    const entry = toolInputsByCallId.get(toolCallId)
+    if (!entry) return undefined
+    deleteCachedToolInput(toolCallId)
+    return entry.value
+  }
+
+  function rememberCompletedToolResult(toolCallId: string): void {
+    completedToolResultCallIds.delete(toolCallId)
+    if (completedToolResultCallIds.size >= MAX_COMPLETED_TOOL_RESULTS) {
+      const oldest = completedToolResultCallIds.values().next().value
+      if (oldest !== undefined) completedToolResultCallIds.delete(oldest)
+    }
+    completedToolResultCallIds.add(toolCallId)
+  }
+
   onStatus('tool_execution_start', (event, ctx) => {
     updateRuntimeOmpSessionMetadata(ctx)
     if (isOmpRuntime() && !isTurnInFlight()) return
+    const sanitized = sanitizeStatusToolInput(event?.args)
+    if (!postQueue.pluginToolHooksWanted) {
+      post('tool_execution_start', { tool_name: event?.toolName, tool_input: sanitized })
+      return
+    }
+    const toolCallId = readToolCallId(event, 'toolCallId')
+    const parentToolCallId = readToolCallId(event, 'parentToolCallId')
+    rememberToolInput(toolCallId, sanitized)
     post('tool_execution_start', {
-      tool_name: event.toolName,
-      tool_input: sanitizeStatusToolInput(event.args),
+      tool_name: event?.toolName,
+      tool_input: sanitized,
+      ...toolCallIdentity(toolCallId, parentToolCallId),
     })
   })
 
   onStatus('tool_call', (event, ctx) => {
     updateRuntimeOmpSessionMetadata(ctx)
     if (isOmpRuntime() && !isTurnInFlight()) return
+    const sanitized = sanitizeStatusToolInput(event?.input)
+    if (!postQueue.pluginToolHooksWanted) {
+      post('tool_call', { tool_name: event?.toolName, tool_input: sanitized })
+      return
+    }
+    const toolCallId = readToolCallId(event, 'toolCallId')
+    const parentToolCallId = readToolCallId(event, 'parentToolCallId')
+    rememberToolInput(toolCallId, sanitized)
     post('tool_call', {
-      tool_name: event.toolName,
-      tool_input: sanitizeStatusToolInput(event.input),
+      tool_name: event?.toolName,
+      tool_input: sanitized,
+      ...toolCallIdentity(toolCallId, parentToolCallId),
+    })
+  })
+
+  // Nested eval/codemode tools (with or without parentToolCallId) emit tool_result without tool_execution_end.
+  onStatus('tool_result', (event, ctx) => {
+    if (!postQueue.pluginToolHooksWanted) return
+    const toolCallId = readToolCallId(event, 'toolCallId')
+    if (!toolCallId) return
+    updateRuntimeOmpSessionMetadata(ctx)
+    if (isOmpRuntime() && !isTurnInFlight()) return
+    const parentToolCallId = readToolCallId(event, 'parentToolCallId')
+    const cachedInput = takeToolInput(toolCallId)
+    const sanitized = event && typeof event === 'object' && 'input' in event && event.input !== undefined
+      ? sanitizeStatusToolInput(event.input)
+      : cachedInput
+    rememberCompletedToolResult(toolCallId)
+    post('tool_execution_end', {
+      tool_name: event?.toolName,
+      ...toolCallIdentity(toolCallId, parentToolCallId),
+      ...(sanitized !== undefined ? { tool_input: sanitized } : {}),
     })
   })
 
   onStatus('tool_execution_end', (event, ctx) => {
     updateRuntimeOmpSessionMetadata(ctx)
     if (isOmpRuntime() && !isTurnInFlight()) return
+    if (!postQueue.pluginToolHooksWanted) {
+      post('tool_execution_end', { tool_name: event?.toolName })
+      return
+    }
+    const toolCallId = readToolCallId(event, 'toolCallId')
+    if (toolCallId && completedToolResultCallIds.delete(toolCallId)) return
+    const parentToolCallId = readToolCallId(event, 'parentToolCallId')
+    const cachedInput = takeToolInput(toolCallId)
     post('tool_execution_end', {
-      tool_name: event.toolName,
+      tool_name: event?.toolName,
+      ...toolCallIdentity(toolCallId, parentToolCallId),
+      ...(cachedInput !== undefined ? { tool_input: cachedInput } : {}),
     })
   })
 
@@ -1088,6 +1391,7 @@ export default function (pi): void {
     lifecycleState.waiting = false
     if (lifecycleState.completionPostedGeneration === lifecycleState.endedRunGeneration) return false
     lifecycleState.completionPostedGeneration = lifecycleState.endedRunGeneration
+    clearToolCallInputState()
     piTurnInFlight = false
     const replyFields = takeCompletedReplyFields()
     post('agent_end', final ? { session_boundary: true } : replyFields, final)
