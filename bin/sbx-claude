@@ -176,9 +176,9 @@ seed_statusline() {
         log_note "sbx-claude: downloading cship ($target)"
         curl -fsSL -o "$cship_bin.part" \
             "https://github.com/stephenleo/cship/releases/latest/download/cship-$target" || {
-            rm -f "$cship_bin.part"
-            return 1
-        }
+                rm -f "$cship_bin.part"
+                return 1
+            }
         mv "$cship_bin.part" "$cship_bin" || return 1
     fi
 
@@ -188,9 +188,9 @@ seed_statusline() {
         log_note "sbx-claude: downloading starship ($target)"
         curl -fsSL -o "$starship_bin.tar.gz" \
             "https://github.com/starship/starship/releases/latest/download/starship-$target.tar.gz" || {
-            rm -f "$starship_bin.tar.gz"
-            return 1
-        }
+                rm -f "$starship_bin.tar.gz"
+                return 1
+            }
         tar -xzOf "$starship_bin.tar.gz" starship >"$starship_bin.part" || {
             rm -f "$starship_bin.tar.gz" "$starship_bin.part"
             return 1
