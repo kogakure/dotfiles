@@ -1192,7 +1192,7 @@
     ],
     "lastModified": 1794305902000,
     "etag": "W/\"998ab86c53906a9f009b7c5f296b5d2d\"",
-    "checkedAt": 1796380245872
+    "checkedAt": 1796652381018
   },
   "anthropic": {
     "models": [
@@ -1493,8 +1493,8 @@
           "max": "max"
         },
         "compat": {
-          "forceAdaptiveThinking": true,
           "supportsTemperature": false,
+          "forceAdaptiveThinking": true,
           "supportsMidConvoEffort": true,
           "supportsMidConvoSystemMessages": true,
           "supportsMidConvoToolChanges": true,
@@ -1666,8 +1666,8 @@
           "max": "max"
         },
         "compat": {
-          "forceAdaptiveThinking": true,
           "supportsTemperature": false,
+          "forceAdaptiveThinking": true,
           "supportsStrictTools": true
         },
         "promptCache": {
@@ -1712,8 +1712,8 @@
           "max": "max"
         },
         "compat": {
-          "forceAdaptiveThinking": true,
           "supportsTemperature": false,
+          "forceAdaptiveThinking": true,
           "supportsMidConvoSystemMessages": true,
           "supportsMidConvoToolChanges": true,
           "supportsStrictTools": true
@@ -1760,8 +1760,8 @@
           "max": "max"
         },
         "compat": {
-          "forceAdaptiveThinking": true,
           "supportsTemperature": false,
+          "forceAdaptiveThinking": true,
           "supportsMidConvoEffort": true,
           "supportsMidConvoSystemMessages": true,
           "supportsMidConvoToolChanges": true,
@@ -1814,8 +1814,8 @@
           "off": null
         },
         "compat": {
-          "forceAdaptiveThinking": true,
           "supportsTemperature": false,
+          "forceAdaptiveThinking": true,
           "supportsMidConvoEffort": true,
           "supportsMidConvoSystemMessages": true,
           "supportsMidConvoToolChanges": true,
@@ -1907,8 +1907,8 @@
           "max": "max"
         },
         "compat": {
-          "forceAdaptiveThinking": true,
           "supportsTemperature": false,
+          "forceAdaptiveThinking": true,
           "supportsStrictTools": true
         },
         "promptCache": {
@@ -1958,8 +1958,8 @@
           "off": null
         },
         "compat": {
-          "forceAdaptiveThinking": true,
           "supportsTemperature": false,
+          "forceAdaptiveThinking": true,
           "supportsMidConvoEffort": true,
           "supportsMidConvoSystemMessages": true,
           "supportsMidConvoToolChanges": true,
@@ -1984,8 +1984,8 @@
         "type": "chat"
       }
     ],
-    "lastModified": 1796130299000,
-    "etag": "W/\"19fe457fa2343584d8c69e4766c8a359\"",
-    "checkedAt": 1796380245831
+    "lastModified": 1796650242000,
+    "etag": "W/\"0ce36675b47705817afa6a41c29cf675\"",
+    "checkedAt": 1796652381024
   }
 }
