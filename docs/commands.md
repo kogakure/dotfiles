@@ -317,8 +317,14 @@ because the Kobo is only mounted occasionally.
 
 **Adding an app to the preferences backup is one line.** The table lives in
 `bin/lib/preferences.manifest`; the two scripts just walk it. `just lint
-manifest` asserts every file in `private/preferences/` is either listed there
-or recorded as deliberately manual.
+manifest` asserts every file in `private/preferences/<host>/` is listed there,
+and that the top level holds only host directories and the files recorded as
+deliberately manual.
+
+**Preferences are per host.** Each machine backs up into
+`private/preferences/$(hostname -s)/`, because a shared file meant the last
+host to back up overwrote the others. To restore another host's set onto a new
+Mac: `DOTFILES_HOST=<host> ./bin/preferences-restore`.
 
 **GPG is opt-in.** `bin/gpg-keys-backup` writes an armoured *secret* key to
 disk and can block on a pinentry prompt, so it is not part of a routine

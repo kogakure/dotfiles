@@ -1,6 +1,7 @@
 #!/bin/bash
 #
-# Restore application preferences from private/preferences/.
+# Restore application preferences from private/preferences/<host>/.
+# On a new Mac, pick the set to restore with DOTFILES_HOST=<host>.
 #
 # Usage: preferences-restore [--dry-run] [--yes]
 #
@@ -41,7 +42,8 @@ done
 PREFS=$(prefs_dir)
 
 if [ ! -d "$PREFS" ]; then
-    log_err "preferences-restore: ${PREFS} not found — is the private submodule initialised?"
+    log_err "preferences-restore: ${PREFS} not found — no backup for this host, or the private submodule is not initialised."
+    log_err "  Restore another host's set with DOTFILES_HOST=<host>; see ${PREFS%/*}/"
     exit 1
 fi
 

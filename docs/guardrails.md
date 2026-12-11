@@ -56,7 +56,7 @@ written for bash 3.2 so it still runs under a reduced PATH.
 | `posix`      | **sources** the startup files and asserts stderr is empty         |
 | `yaml`       | parses `install.conf.yaml`, asserts every `link:` source exists   |
 | `unit`       | runs the pure helpers in `bin/lib/` against fixtures, plus three whole-file invariants — see below |
-| `manifest`   | parses `preferences.manifest`, asserts it covers `private/preferences/` |
+| `manifest`   | parses `preferences.manifest`, asserts it covers `private/preferences/<host>/` |
 | `owners`     | parses `config-owners.manifest`, asserts it covers `config/` |
 | `drift`      | re-runs `bin/generate-shell-config`, asserts the tree did not move |
 

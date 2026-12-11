@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Export application preferences into private/preferences/.
+# Export application preferences into private/preferences/<host>/.
 #
 # Usage: preferences-backup [--dry-run] [--allow-dirty]
 #
@@ -38,10 +38,11 @@ done
 
 PREFS=$(prefs_dir)
 
-if [ ! -d "$PREFS" ]; then
-    log_err "preferences-backup: ${PREFS} not found — is the private submodule initialised?"
+if [ ! -d "${PREFS%/*}" ]; then
+    log_err "preferences-backup: ${PREFS%/*} not found — is the private submodule initialised?"
     exit 1
 fi
+run mkdir -p "$PREFS"
 
 private_gate preferences || exit 1
 

@@ -115,7 +115,7 @@ prefs_validate() {
     esac
     # cp -R copies *into* an existing destination directory, so support_dir has
     # to be copied to its parent — unambiguous only while the backup name is a
-    # bare name at the top of private/preferences/.
+    # bare name at the top of private/preferences/<host>/.
     if [ "$PREFS_KIND" = support_dir ]; then
         case "$PREFS_BACKUP" in
             */*)
@@ -162,8 +162,11 @@ prefs_load() {
 # Usage: prefs_manifest
 prefs_manifest() { printf '%s\n' "$_DL_LIB/preferences.manifest"; }
 
-# Where the backups live. Usage: prefs_dir
-prefs_dir() { printf '%s\n' "$_DL_ROOT/private/preferences"; }
+# Where the backups live: one directory per host, because a preference is
+# machine state and two hosts sharing one file overwrite each other's backup.
+# DOTFILES_HOST picks another host's set, e.g. to restore onto a new Mac.
+# Usage: prefs_dir
+prefs_dir() { printf '%s\n' "$_DL_ROOT/private/preferences/$(host_id)"; }
 
 # --- backup -----------------------------------------------------------------
 

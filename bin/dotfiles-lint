@@ -23,7 +23,7 @@
 #   - unit         exercise the pure helpers in bin/lib/, and check that
 #                  every "shellcheck source=" directive resolves
 #   - manifest     parse bin/lib/preferences.manifest and assert it covers
-#                  everything in private/preferences/
+#                  everything in private/preferences/<host>/
 #   - owners       parse bin/lib/config-owners.manifest and assert it covers
 #                  everything in config/ (SI-85)
 #   - drift        re-run the shell-config generator, assert no diff (SI-84)
@@ -1856,18 +1856,27 @@ check_manifest() {
             bad=1
         fi
 
-        # 5. Coverage: everything at the top level of private/preferences/ is
-        #    either a backup field or listed under "manual:".
+        # 5. Coverage: the top level of private/preferences/ holds one
+        #    directory per host (a host is a homebrew/<host> file) and the
+        #    "manual:" files; a host directory holds only backup fields.
         if [ -d "$prefs" ]; then
             manual=$(sed -n 's/^# manual|\([^|]*\)|.*/\1/p' "$manifest")
             for entry in "$prefs"/*; do
                 [ -e "$entry" ] || continue
                 name=${entry##*/}
-                case " $seen_backup " in
-                    *" $name "*) continue ;;
-                esac
                 grep -qxF -- "$name" <<<"$manual" && continue
-                printf 'untracked in private/preferences/: %s\n' "$name"
+                if [ -d "$entry" ] && [ -f "homebrew/$name" ]; then
+                    for file in "$entry"/*; do
+                        [ -e "$file" ] || continue
+                        case " $seen_backup " in
+                            *" ${file##*/} "*) continue ;;
+                        esac
+                        printf 'untracked in private/preferences/%s/: %s\n' "$name" "${file##*/}"
+                        bad=1
+                    done
+                    continue
+                fi
+                printf 'not a host directory or manual file in private/preferences/: %s\n' "$name"
                 bad=1
             done
         else
@@ -1893,7 +1902,7 @@ check_manifest() {
         FAILED[${#FAILED[@]}]=manifest
         return
     fi
-    ok "${rows:-0} entries parse, are unique, and cover private/preferences/"
+    ok "${rows:-0} entries parse, are unique, and cover private/preferences/<host>/"
 }
 
 # --- config owners ----------------------------------------------------------

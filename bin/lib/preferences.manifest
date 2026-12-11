@@ -16,7 +16,7 @@
 #   live      for `defaults`: the preference domain.
 #             otherwise: a path relative to $HOME. Spaces are literal — do not
 #             quote and do not escape them.
-#   backup    a path relative to private/preferences/.
+#   backup    a path relative to private/preferences/<host>/.
 #   options   comma-separated, or "-" for none:
 #               restart=<App>     restore only: killall <App> after the import
 #               reset=<k>[:<k>]   restore only: confirm, save the live domain to
@@ -45,9 +45,10 @@
 # two support kinds — which reproduces the existing restore order exactly. So
 # adding an entry to the right group is the only ordering decision.
 #
-# `bin/dotfiles-lint manifest` asserts that everything at the top level of
-# private/preferences/ is either a `backup` field below or listed under
-# "manual:" at the bottom.
+# `bin/dotfiles-lint manifest` asserts that the top level of
+# private/preferences/ holds only one directory per host (named like its
+# homebrew/<host> file) and the files listed under "manual:" at the bottom, and
+# that everything in a host directory is a `backup` field below.
 
 defaults|Keyboard shortcuts|com.apple.symbolichotkeys|keyboard_shortcuts.plist|-
 defaults|Universal Access shortcuts|com.apple.universalaccess|universal_access_shortcuts.plist|-
