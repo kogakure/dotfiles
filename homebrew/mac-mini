@@ -4,6 +4,7 @@ tap "arthur-ficial/tap", "https://github.com/Arthur-Ficial/homebrew-tap", truste
 tap "can1357/tap"
 tap "charmbracelet/tap", trusted: true
 tap "d12frosted/emacs-plus", trusted: true
+tap "deepanshumishraa/tap"
 tap "dlvhdr/formulae", trusted: true
 tap "docker/tap", trusted: true
 tap "dustinblackman/tap", trusted: true
@@ -25,6 +26,8 @@ tap "steipete/tap", trusted: true
 tap "tw93/tap", trusted: true
 # Search tool like grep, but optimized for programmers
 brew "ack"
+# Simple, modern, secure file encryption
+brew "age"
 # Library for command-line editing
 brew "readline"
 # Browser automation CLI for AI agents
@@ -357,6 +360,8 @@ brew "charmbracelet/tap/crush"
 brew "charmbracelet/tap/soft-serve"
 # GNU Emacs text editor
 brew "d12frosted/emacs-plus/emacs-plus@30", trusted: true
+# Read PDFs, markdown files and web articles in the terminal, and review diffs
+brew "deepanshumishraa/tap/leaf", trusted: true
 # Terminal UI to chat with large language models (LLM) using backends such as Ollama, and direct integrations with your favourite editor like Neovim!
 brew "dustinblackman/tap/oatmeal"
 # Quickly clone an entire org/users repositories into one directory
@@ -379,8 +384,6 @@ cask "appcleaner"
 cask "astro-editor"
 # Multi-track audio editor and recorder
 cask "audacity"
-# Tool to flash OS images to SD cards & USB drives
-cask "balenaetcher"
 # Menu bar icon organiser
 cask "bartender"
 # Compact TeX distribution as alternative to the full TeX Live / MacTeX
@@ -423,6 +426,8 @@ cask "duckduckgo"
 cask "eagle"
 # GNU Emacs text editor
 cask "emacs-app"
+# Tool to flash OS images to SD cards & USB drives
+cask "etcher"
 # Web browser
 cask "firefox"
 # Monospaced coding typeface with ligatures for programming operators
@@ -731,6 +736,7 @@ uv "jiratui"
 uv "posting"
 npm "@agentclientprotocol/claude-agent-acp"
 npm "@devcontainers/cli"
+npm "@earendil-works/pi-coding-agent"
 npm "@nqbao/pi-sandbox"
 npm "@plannotator/pi-extension"
 npm "@playwright/cli"
@@ -745,8 +751,3 @@ npm "fast-cli"
 npm "json-server"
 npm "jsonlint"
 npm "neovim"
-npm "pi-agent-browser-native"
-npm "pi-defender"
-npm "pi-subagents"
-npm "trash-cli"
-npm "yarn"
