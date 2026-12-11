@@ -6,6 +6,7 @@ tap "can1357/tap"
 tap "charmbracelet/tap", trusted: true
 tap "crmne/tap", trusted: true
 tap "d12frosted/emacs-plus", trusted: true
+tap "deepanshumishraa/tap"
 tap "devvmhq/tap", trusted: true
 tap "docker/tap", trusted: true
 tap "dustinblackman/tap", trusted: true
@@ -357,6 +358,8 @@ brew "charmbracelet/tap/crush"
 brew "charmbracelet/tap/soft-serve"
 # GNU Emacs text editor
 brew "d12frosted/emacs-plus/emacs-plus@30", trusted: true
+# Read PDFs, markdown files and web articles in the terminal, and review diffs
+brew "deepanshumishraa/tap/leaf", trusted: true
 # Terminal UI to chat with large language models (LLM) using backends such as Ollama, and direct integrations with your favourite editor like Neovim!
 brew "dustinblackman/tap/oatmeal"
 # Quickly clone an entire org/users repositories into one directory
@@ -385,8 +388,6 @@ cask "asana"
 cask "astro-editor"
 # Multi-track audio editor and recorder
 cask "audacity"
-# Tool to flash OS images to SD cards & USB drives
-cask "balenaetcher"
 # Menu bar icon organiser
 cask "bartender"
 # Compact TeX distribution as alternative to the full TeX Live / MacTeX
@@ -431,6 +432,8 @@ cask "docker-desktop"
 cask "duckduckgo"
 # Cross-platform Text Expander written in Rust
 cask "espanso"
+# Tool to flash OS images to SD cards & USB drives
+cask "etcher"
 # Collaborative team software
 cask "figma"
 # Web browser
@@ -535,6 +538,8 @@ cask "obsidian"
 cask "ogdesign-eagle"
 # Tiling window manager
 cask "omniwm"
+# Local-first, agent-native design tool
+cask "open-design"
 # AI coding agent desktop client
 cask "opencode-desktop"
 # Local-first alternative to Logitech Options+ for HID++ devices
@@ -730,7 +735,6 @@ uv "posting"
 npm "@agentclientprotocol/claude-agent-acp"
 npm "@devcontainers/cli"
 npm "@earendil-works/pi-coding-agent"
-npm "@kogakure/hotaru"
 npm "@nqbao/pi-sandbox"
 npm "@plannotator/pi-extension"
 npm "@playwright/cli"
