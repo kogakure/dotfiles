@@ -923,7 +923,7 @@ unit_brew_no_force() {
     fi
 
     # It is routed through run(), or --dry-run would uninstall for real.
-    if ! strip_comments bin/lib/brew.sh | grep -q 'run brew bundle cleanup --force'; then
+    if ! grep -q 'run brew bundle cleanup --force' < <(strip_comments bin/lib/brew.sh); then
         fail "unit: brew_prune_apply does not go through run(); --dry-run would delete"
         bad=1
     fi
@@ -947,14 +947,14 @@ unit_brew_no_force() {
     # And --prune cannot arrive through the environment channel that
     # bin/dotfiles-backup exports, which is what makes it argv-only.
     # shellcheck disable=SC2016  # a literal grep pattern; expanding it is the bug
-    if strip_comments bin/homebrew-restore | grep -q 'PRUNE=${DOTFILES_PRUNE'; then
+    if grep -q 'PRUNE=${DOTFILES_PRUNE' < <(strip_comments bin/homebrew-restore); then
         fail "unit: --prune is seeded from DOTFILES_PRUNE; it must be argv-only"
         bad=1
     fi
 
     # brew.sh stays out of every script's namespace: common.sh must not source
     # it, for the reason it already declines to source shells.sh.
-    if strip_comments bin/lib/common.sh | grep -q 'brew\.sh'; then
+    if grep -q 'brew\.sh' < <(strip_comments bin/lib/common.sh); then
         fail "unit: bin/lib/common.sh sources brew.sh; the uninstall must stay opt-in"
         bad=1
     fi
@@ -1015,7 +1015,7 @@ FIXTURE
 
         # A formula spelled the same way on both hosts is not drift, or every
         # shared package would be a finding.
-        if brewfile_tap_drift "$d/host-a" "$d/host-b" | grep -q '"shared"'; then
+        if grep -q '"shared"' < <(brewfile_tap_drift "$d/host-a" "$d/host-b"); then
             fail "unit: brewfile_tap_drift reported a consistently spelled formula"
             bad=1
         fi
@@ -1027,7 +1027,7 @@ FIXTURE
         # GitHub owners are case-insensitive, so `casing/tap` served from
         # .../Casing/... is one account written two ways. Reporting it would be
         # the kind of noise that gets a check ignored.
-        if brewfile_tap_url_drift "$d/host-a" | grep -qi 'casing'; then
+        if grep -qi 'casing' < <(brewfile_tap_url_drift "$d/host-a"); then
             fail "unit: brewfile_tap_url_drift reported a mere case difference"
             bad=1
         fi
@@ -1081,14 +1081,14 @@ unit_doctor_readonly() {
     # dotfiles-clean is the inverse: it may delete, but only once --apply has
     # been seen on argv. The guard is that DOTFILES_DRY_RUN is forced on
     # otherwise, so every run() call is inert by default.
-    if ! strip_comments bin/dotfiles-clean | grep -q 'APPLY.*-eq 1.*||.*DOTFILES_DRY_RUN=1'; then
+    if ! grep -q 'APPLY.*-eq 1.*||.*DOTFILES_DRY_RUN=1' < <(strip_comments bin/dotfiles-clean); then
         fail "unit: bin/dotfiles-clean does not force a dry run without --apply"
         bad=1
     fi
 
     # --apply must not be reachable through the environment channel.
     # shellcheck disable=SC2016  # a literal grep pattern; expanding it is the bug
-    if strip_comments bin/dotfiles-clean | grep -q 'APPLY=${'; then
+    if grep -q 'APPLY=${' < <(strip_comments bin/dotfiles-clean); then
         fail "unit: bin/dotfiles-clean seeds --apply from the environment"
         bad=1
     fi
@@ -1854,7 +1854,7 @@ check_manifest() {
                 case " $seen_backup " in
                     *" $name "*) continue ;;
                 esac
-                printf '%s\n' "$manual" | grep -qxF -- "$name" && continue
+                grep -qxF -- "$name" <<<"$manual" && continue
                 printf 'untracked in private/preferences/: %s\n' "$name"
                 bad=1
             done
@@ -1974,7 +1974,7 @@ EOF
         entry=${entry##*/}
         # .DS_Store is Finder's, not configuration, and is gitignored.
         [ "$entry" = .DS_Store ] && continue
-        if ! strip_comments "$manifest" | grep . | cut -d'|' -f1 | grep -qxF -- "$entry"; then
+        if ! grep -qxF -- "$entry" < <(strip_comments "$manifest" | grep . | cut -d'|' -f1); then
             fail "owners: config/$entry has no row in $manifest"
             fail "        add one saying what installs it — 'orphan' is a valid answer"
             rc=1

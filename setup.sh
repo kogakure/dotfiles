@@ -516,7 +516,7 @@ step_interactive() {
     # whether logging in again would be pointless — there is no --if-needed.
     if ! have atuin; then
         log_warn "atuin not found — expected it from the Brewfile or mise."
-    elif atuin status 2>/dev/null | grep -q "^Username: ."; then
+    elif grep -q "^Username: ." < <(atuin status 2>/dev/null); then
         log_skip "atuin is already logged in"
     else
         run atuin login || rc=1
@@ -644,7 +644,7 @@ step_services() {
     }
 
     for service in $services; do
-        if printf '%s\n' "$installed" | grep -qxF -- "$service"; then
+        if grep -qxF -- "$service" <<<"$installed"; then
             run brew services start "$service" || rc=1
         else
             log_skip "$service is not an installed Homebrew formula on this host"

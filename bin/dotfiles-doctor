@@ -346,7 +346,7 @@ check_packages() {
         case "$kind" in
             brew)
                 have brew || continue
-                printf '%s\n' "$installed" | grep -qxF -- "$name" && continue
+                grep -qxF -- "$name" <<<"$installed" && continue
                 finding "config/$entry is here but brew has no '$name'"
                 detail "${note}"
                 rc=1
@@ -383,7 +383,7 @@ check_packages() {
                 ;;
             gh-ext)
                 have gh || continue
-                printf '%s\n' "${exts:-}" | grep -qF -- "$provider" && continue
+                grep -qF -- "$provider" <<<"${exts:-}" && continue
                 finding "config/$entry is here but the gh extension '$provider' is not installed"
                 detail "install it: gh extension install $provider"
                 rc=1
@@ -492,8 +492,8 @@ check_mise() {
 
     while IFS= read -r tool; do
         [ -n "$tool" ] || continue
-        if printf '%s\n' "$conditional" | grep -qxF "$tool" &&
-            ! printf '%s\n' "$active" | grep -qxF "$tool"; then
+        if grep -qxF "$tool" <<<"$conditional" &&
+            ! grep -qxF "$tool" <<<"$active"; then
             continue
         fi
         # `mise where` resolves a *tool* without executing anything. Two
@@ -605,7 +605,7 @@ check_runtimes() {
         providers="$providers mise"
         n=$((n + 1))
     fi
-    if have brew && brew list --formula 2>/dev/null | grep -qx node; then
+    if have brew && grep -qx node < <(brew list --formula 2>/dev/null); then
         providers="$providers brew"
         n=$((n + 1))
     fi
@@ -629,7 +629,7 @@ check_runtimes() {
         rust_providers="$rust_providers mise"
         rust_n=$((rust_n + 1))
     fi
-    if have brew && brew list --formula 2>/dev/null | grep -qxE 'rust|rustup(-init)?'; then
+    if have brew && grep -qxE 'rust|rustup(-init)?' < <(brew list --formula 2>/dev/null); then
         rust_providers="$rust_providers brew"
         rust_n=$((rust_n + 1))
     fi
