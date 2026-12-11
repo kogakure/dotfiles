@@ -48,12 +48,16 @@ backup_file() {
 # is what both restore_dir copies already did — so backup_dir and restore_dir
 # now have the same shape, which is the whole reason they share a file.
 #
-# Usage: backup_dir <src> <dest>
+# Extra arguments go to rsync, e.g. --exclude. An excluded path already in
+# <dest> is kept, since rsync --delete never removes what it excludes.
+#
+# Usage: backup_dir <src> <dest> [rsync-arg...]
 backup_dir() {
     local src=$1 dest=$2
+    shift 2
     if [ -d "$src" ] && [ -n "$(ls -A "$src" 2>/dev/null)" ]; then
         run mkdir -p "$dest"
-        run rsync -a --delete "$src/" "$dest/"
+        run rsync -a --delete "$@" "$src/" "$dest/"
         [ "${DOTFILES_DRY_RUN:-0}" -eq 1 ] ||
             log_ok "Backed up: $(basename "$src")/ ($(sync_file_count "$src") files)"
     else

@@ -1257,8 +1257,20 @@ unit_no_prune() {
         backup_file "$d/live-source" "$d/copied" >/dev/null
         unit_expect "backup_file copies" live "$(cat "$d/copied" 2>/dev/null)" || bad=1
 
-        rm -f "$d"/stale-file "$d"/stale-dir/x "$d"/live-source "$d"/copied
-        rmdir "$d/stale-dir" "$d"
+        # Extra arguments reach rsync: claude-backup excludes skills/.trash/.
+        mkdir -p "$d/src/.trash" "$d/dst"
+        printf 'k\n' >"$d/src/keep"
+        printf 't\n' >"$d/src/.trash/t"
+        backup_dir "$d/src" "$d/dst" --exclude=/.trash/ >/dev/null
+        unit_expect "backup_dir copies" k "$(cat "$d/dst/keep" 2>/dev/null)" || bad=1
+        [ ! -e "$d/dst/.trash" ] || {
+            fail "unit: backup_dir ignored an rsync --exclude"
+            bad=1
+        }
+
+        rm -f "$d"/stale-file "$d"/stale-dir/x "$d"/live-source "$d"/copied \
+            "$d"/src/keep "$d"/src/.trash/t "$d"/dst/keep
+        rmdir "$d/stale-dir" "$d/src/.trash" "$d/src" "$d/dst" "$d"
         [ "$bad" -eq 0 ] && ok "backup_file and backup_dir never delete a stale destination"
         exit "$bad"
     )

@@ -86,7 +86,9 @@ log_step "Backing up commands, scripts, hooks & skills..."
 backup_dir "$CLAUDE_DIR/commands" "$PROFILE_DIR/commands"
 backup_dir "$CLAUDE_DIR/scripts" "$PROFILE_DIR/scripts"
 backup_dir "$CLAUDE_DIR/hooks" "$PROFILE_DIR/hooks"
-backup_dir "$CLAUDE_DIR/skills" "$PROFILE_DIR/skills"
+# .trash/ and synced/*/.staging/ are Claude Code's own deleted and half-replaced
+# skills: 27 MB of debris in one week, and nothing a restore should bring back.
+backup_dir "$CLAUDE_DIR/skills" "$PROFILE_DIR/skills" --exclude=/.trash/ --exclude=.staging/
 
 # ── Plugins ───────────────────────────────────────────────────────────────────
 
