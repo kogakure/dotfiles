@@ -41,6 +41,7 @@ $env.PATH = ([
     $"($env.HOME)/.local/share/mise/shims"
     $"($env.HOME)/.dotfiles/bin"
     $"($env.HOME)/.dotfiles/private/bin"
+    $"($__dl_brew_prefix)/opt/curl/bin"
     $"($__dl_brew_prefix)/bin"
     $"($__dl_brew_prefix)/sbin"
     $"($__dl_brew_prefix)/whalebrew/bin"

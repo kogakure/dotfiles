@@ -17,6 +17,7 @@ set -a __dl_want $HOME/.local/share/mise/shims
 set -a __dl_want $HOME/.dotfiles/bin
 set -a __dl_want $HOME/.dotfiles/private/bin
 if test -n "$__dl_brew_prefix"
+    set -a __dl_want $__dl_brew_prefix/opt/curl/bin
     set -a __dl_want $__dl_brew_prefix/bin
     set -a __dl_want $__dl_brew_prefix/sbin
     set -a __dl_want $__dl_brew_prefix/whalebrew/bin

@@ -20,6 +20,7 @@ $HOME/.dotfiles/bin
 $HOME/.dotfiles/private/bin
 
 # Homebrew.
+@brew $BREW_PREFIX/opt/curl/bin
 @brew $BREW_PREFIX/bin
 @brew $BREW_PREFIX/sbin
 @brew $BREW_PREFIX/whalebrew/bin

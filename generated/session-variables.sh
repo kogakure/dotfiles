@@ -100,6 +100,7 @@ __dl_add "$HOME/.local/share/mise/shims"
 __dl_add "$HOME/.dotfiles/bin"
 __dl_add "$HOME/.dotfiles/private/bin"
 if [ -n "$__dl_brew_prefix" ]; then
+    __dl_add "${__dl_brew_prefix}/opt/curl/bin"
     __dl_add "${__dl_brew_prefix}/bin"
     __dl_add "${__dl_brew_prefix}/sbin"
     __dl_add "${__dl_brew_prefix}/whalebrew/bin"
