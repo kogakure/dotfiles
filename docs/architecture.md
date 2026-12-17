@@ -14,7 +14,6 @@
   - Application preferences — the table of what is tracked lives in
     `bin/lib/preferences.manifest`
   - Machine-specific scripts
-  - Wakatime config
   - Launch agents (backed up by `bin/dotfiles-backup`, but never
     `launchctl bootstrap`ed — see [commands.md](commands.md))
 - Referenced in: `.gitmodules`, `setup.sh`, various backup/restore scripts

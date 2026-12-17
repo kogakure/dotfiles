@@ -83,7 +83,6 @@
     "@mohak34/opencode-notifier@latest",
     "@plannotator/opencode@latest",
     "@warp-dot-dev/opencode-warp",
-    "opencode-wakatime",
   ],
   "compaction": {
     "auto": false,

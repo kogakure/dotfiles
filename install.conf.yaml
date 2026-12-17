@@ -86,7 +86,6 @@
     ~/.pi: pi
     ~/.profile: profile
     ~/.session-variables.sh: generated/session-variables.sh
-    ~/.wakatime.cfg: private/wakatime.cfg
     ~/.warp/settings.toml: warp/settings.toml
     ~/.warp/tab_configs: warp/tab_configs
     ~/.wget: wget
