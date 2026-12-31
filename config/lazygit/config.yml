@@ -2,7 +2,7 @@ git:
   overrideGpg: true
   diffRenderers:
     - colorArg: always
-      command: delta --dark --paging=never syntax-theme=Dracula
+      command: delta --dark --paging=never --syntax-theme=Dracula
 customCommands:
   - key: "C"
     command: "git cz c"
