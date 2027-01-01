@@ -72,15 +72,15 @@
 cship = "github:stephenleo/cship"
 
 [tools]
-atuin = { version = "18.27.0", os = ["macos/arm64", "linux"] }
+atuin = { version = "18.30.1", os = ["macos/arm64", "linux"] }
 "cargo:atuin" = { version = "18.19.0", os = ["macos/x64"] }
 bat = "0.27.0"
 bat-extras = "2024.08.24"
 bun = "latest"
-claude = "2.1.345"
-codex = "0.177.1"
-cship = "2.0.1"
-delta = { version = "0.23.0", os = ["macos/arm64", "linux"] }
+claude = "2.1.358"
+codex = "0.180.0"
+cship = "3.0.0"
+delta = { version = "0.26.3", os = ["macos/arm64", "linux"] }
 "cargo:git-delta" = { version = "0.19.2", os = ["macos/x64"] }
 deno = "latest"
 direnv = "latest"
@@ -88,45 +88,45 @@ docker-cli = "29.10.2"
 eza = "0.23.5"
 fd = { version = "10.5.2", os = ["macos/arm64", "linux"] }
 "cargo:fd-find" = { version = "10.4.2", os = ["macos/x64"] }
-fzf = "0.75.0"
-gh = "2.107.0"
+fzf = "0.77.0"
+gh = "2.108.0"
 git-lfs = "3.8.1"
 gitleaks = "8.30.1"
 go = "latest"
-grok = { version = "1.0.106", bin = "grok", platforms = { windows-arm64 = { bin = "grok.exe", url = "https://storage.googleapis.com/grok-build-public-artifacts/cli/grok-{{ version }}-windows-aarch64.exe" }, windows-x64 = { bin = "grok.exe", url = "https://storage.googleapis.com/grok-build-public-artifacts/cli/grok-{{ version }}-windows-x86_64.exe" } }, url = 'https://storage.googleapis.com/grok-build-public-artifacts/cli/grok-{{ version }}-{{ os() }}-{{ arch(arm64="aarch64", x64="x86_64") }}', version_list_url = "https://x.ai/cli/stable" }
+grok = { version = "1.0.122", bin = "grok", platforms = { windows-arm64 = { bin = "grok.exe", url = "https://storage.googleapis.com/grok-build-public-artifacts/cli/grok-{{ version }}-windows-aarch64.exe" }, windows-x64 = { bin = "grok.exe", url = "https://storage.googleapis.com/grok-build-public-artifacts/cli/grok-{{ version }}-windows-x86_64.exe" } }, url = 'https://storage.googleapis.com/grok-build-public-artifacts/cli/grok-{{ version }}-{{ os() }}-{{ arch(arm64="aarch64", x64="x86_64") }}', version_list_url = "https://x.ai/cli/stable" }
 herdr = "0.9.5"
-hunk = "0.25.0"
-hunkdiff = "0.25.0"
+hunk = "0.27.0"
+hunkdiff = "0.27.0"
 jj = "0.48.0"
 jq = "1.8.2"
 lazydocker = "0.25.2"
-lazygit = "0.67.0"
+lazygit = "0.69.0"
 lazyssh = "0.3.0"
 lua = "latest"
 neovim = "0.13.0"
-node = "26.15.0"
+node = "26.15.1"
 "npm:playwright-cli" = "latest"
 opencode = { version = "2.4.3", allow_builds = ["@opencode/cli"] }
-"npm:oxlint" = "1.97.0"
-pandoc = "3.14"
-pi = "1.9.1"
-pnpm = { version = "12.29.0", os = ["macos/arm64", "linux"] }
+"npm:oxlint" = "1.100.0"
+pandoc = "3.15"
+pi = "1.12.0"
+pnpm = { version = "12.31.0", os = ["macos/arm64", "linux"] }
 "npm:pnpm" = { version = "11.22.0", os = ["macos/x64"] }
-prettier = "3.10.2"
+prettier = "3.10.3"
 python = "latest"
 ripgrep = "16.0.0"
-ruby = "4.0.10"
+ruby = "4.1.0"
 shellcheck = "0.12.0"
 shfmt = "3.15.0"
 sqlite = "3.55.0"
-starship = "1.28.0"
+starship = "1.28.1"
 superfile = "1.6.1"
 typst = "0.15.1"
 usage = "latest"
-uv = "0.13.14"
-worktrunk = { version = "0.84.0", workflow = "release.yaml" }
+uv = "0.14.0"
+worktrunk = { version = "0.86.0", workflow = "release.yaml" }
 yazi = "26.9.1"
-yq = "4.54.3"
+yq = "4.55.1"
 zoxide = "0.11.0"
 
 [settings]
