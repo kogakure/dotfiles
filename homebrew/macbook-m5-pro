@@ -13,6 +13,7 @@ tap "dustinblackman/tap", trusted: true
 tap "f/textream", trusted: true
 tap "felixkratz/formulae", trusted: true
 tap "gabrie30/utils", trusted: true
+tap "incoai/tap"
 tap "joshmedeski/sesh", trusted: true
 tap "kdlbs/kandev"
 tap "modem-dev/tap", trusted: true
@@ -364,6 +365,8 @@ brew "deepanshumishraa/tap/leaf", trusted: true
 brew "dustinblackman/tap/oatmeal"
 # Quickly clone an entire org/users repositories into one directory
 brew "gabrie30/utils/ghorg"
+# Local inference engine for Apple silicon, built around the model
+brew "incoai/tap/splash", trusted: true
 # Smart terminal session manager
 brew "joshmedeski/sesh/sesh"
 # Manage tasks, orchestrate agents, review changes, and ship value
@@ -382,6 +385,8 @@ cask "anki"
 cask "appcleaner"
 # User-friendly GUI app for Homebrew
 cask "applite"
+# Chromium-based web browser with a vertical tab sidebar
+cask "ardia"
 # Manage team projects and tasks
 cask "asana"
 # Markdown editor for Astro content collections
@@ -394,6 +399,8 @@ cask "bartender"
 cask "basictex"
 # Edit and manage bibliographies
 cask "bibdesk"
+# Protect your coins with the latest Swiss made hardware wallet
+cask "bitbox"
 # 3D creation suite
 cask "blender"
 # Web browser focusing on privacy
@@ -554,6 +561,8 @@ cask "proton-drive"
 cask "proton-mail"
 # Bridges Proton Mail to email clients supporting IMAP and SMTP protocols
 cask "proton-mail-bridge"
+# Desktop client for Proton Meet
+cask "proton-meet"
 # Desktop client for Proton Pass
 cask "proton-pass"
 # VPN client focusing on security
@@ -588,6 +597,8 @@ cask "stats"
 cask "steam"
 # Dictation tool including LLM reformatting
 cask "superwhisper"
+# Browser and email client picker
+cask "switchbar"
 # Minimal GUI for AI code agents
 cask "t3-code"
 # Mesh VPN based on WireGuard
@@ -600,6 +611,8 @@ cask "the-unarchiver"
 cask "ticktick"
 # Application launcher and productivity tool
 cask "tinycast"
+# Hand on a stick for pointing at things on the screen
+cask "tinyhand"
 # Web browser focusing on security
 cask "tor-browser"
 # File transfer application
@@ -614,7 +627,7 @@ cask "safedep/tap/vet", trusted: true
 cask "visual-studio-code"
 # Multimedia player
 cask "vlc"
-# Push-to-talk voice-to-text
+# Push-to-talk voice-to-text for macOS
 cask "peteonrails/voxtype/voxtype", trusted: true
 # Rust-based terminal
 cask "warp"

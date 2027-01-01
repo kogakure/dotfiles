@@ -295,11 +295,45 @@ async function lookupSessionList(client, sessionID, signal) {
   return client.session.list({ signal });
 }
 
+import { connect as connectToOrca } from "node:net";
+
+function postToOrca(url, { headers, body, signal }) {
+  return new Promise((resolve, reject) => {
+    const { host, hostname, port, pathname } = new URL(url);
+    const socket = connectToOrca(Number(port), hostname);
+    const fail = (error) => {
+      socket.destroy();
+      reject(error);
+    };
+    signal?.addEventListener("abort", () => fail(signal.reason), { once: true });
+    socket.on("error", fail);
+    socket.on("close", () => reject(new Error("Orca closed the connection")));
+    let head = "";
+    socket.on("data", (chunk) => {
+      head += chunk.toString("latin1");
+      const end = head.indexOf("\r\n\r\n");
+      if (end === -1) return;
+      const [statusLine, ...lines] = head.slice(0, end).split("\r\n");
+      const status = Number(statusLine.split(" ")[1]);
+      const responseHeaders = new Map(lines.map((line) => {
+        const colon = line.indexOf(":");
+        return [line.slice(0, colon).toLowerCase(), line.slice(colon + 1).trim()];
+      }));
+      resolve({ ok: status >= 200 && status < 300, status, headers: responseHeaders });
+      socket.destroy();
+    });
+    const requestHeaders = { ...headers, Host: host, "Content-Length": Buffer.byteLength(body), Connection: "close" };
+    const headerLines = Object.entries(requestHeaders).map(([name, value]) => `${name}: ${value}\r\n`);
+    socket.write(`POST ${pathname} HTTP/1.1\r\n${headerLines.join("")}\r\n${body}`);
+  });
+}
+
 async function post(hookEventName, extraProperties) {
   // Refresh endpoint coordinates per post after Orca restarts; per-PTY identity stays in process.env.
-  const coords = resolveHookCoords();
   const paneKey = process.env.ORCA_PANE_KEY;
-  if (!coords.port || !coords.token || !paneKey) return false;
+  if (!paneKey) return false;
+  const coords = resolveHookCoords();
+  if (!coords.port || !coords.token) return false;
   const tmuxMatch = /^(.*),[0-9]+,[0-9]+$/.exec(process.env.TMUX || "");
   const tmuxPane = process.env.TMUX_PANE;
   if (reportingOpenCodeTui && coords.openCodeTui !== "1") return false;
@@ -321,8 +355,7 @@ async function post(hookEventName, extraProperties) {
   const timeout = setTimeout(() => controller.abort(), HOOK_POST_TIMEOUT_MS);
   if (timeout.unref) timeout.unref();
   try {
-    const response = await fetch(url, {
-      method: "POST",
+    const response = await postToOrca(url, {
       headers: {
         "Content-Type": "application/json",
         "X-Orca-Agent-Hook-Token": coords.token,
@@ -765,6 +798,71 @@ async function handleLifecycleEvent(client, event, factoryID) {
   }
 }
 
+const MANAGED_XDG_DEFAULT_SUFFIXES = { XDG_DATA_HOME: "/.local/share", XDG_STATE_HOME: "/.local/state" };
+const MANAGED_XDG_VIEW_KEYS = [
+  "HOME",
+  ...Object.keys(MANAGED_XDG_DEFAULT_SUFFIXES),
+  "ORCA_DATA_ACCOUNT_DATA_HOME",
+  "ORCA_DATA_ACCOUNT_STATE_HOME",
+  "ORCA_DATA_ACCOUNT_ORIGINAL_ENV"
+];
+
+function hasManagedDataAccountXdg(environment = process.env) {
+  return Boolean(
+    environment.ORCA_DATA_ACCOUNT_DATA_HOME &&
+    environment.XDG_DATA_HOME === environment.ORCA_DATA_ACCOUNT_DATA_HOME
+  );
+}
+
+// Returns [key, hostValue] for XDG keys still on the managed roots; null means the host left it unset.
+function managedDataAccountHostXdg(environment) {
+  if (!hasManagedDataAccountXdg(environment)) return [];
+  const owned = {
+    XDG_DATA_HOME: environment.ORCA_DATA_ACCOUNT_DATA_HOME,
+    XDG_STATE_HOME: environment.ORCA_DATA_ACCOUNT_STATE_HOME
+  };
+  let original = null;
+  try {
+    original = JSON.parse(environment.ORCA_DATA_ACCOUNT_ORIGINAL_ENV || "null");
+  } catch {}
+  return Object.keys(owned)
+    .filter((key) => owned[key] !== undefined && environment[key] === owned[key])
+    .map((key) => [key, typeof original?.[key] === "string" ? original[key] : null]);
+}
+
+// OpenCode 2 create.before passes the full child env, so a host-unset key can be removed.
+function restoreManagedDataAccountHostXdgInEnv(environment) {
+  for (const [key, value] of managedDataAccountHostXdg(environment)) {
+    if (value === null) delete environment[key];
+    else environment[key] = value;
+  }
+}
+
+// OpenCode 1.x merges this string-only overlay over process.env, and its PTY route writes undefined
+// verbatim, so a host-unset key gets its XDG spec default (none on Windows, which keeps the managed root).
+function applyManagedDataAccountHostXdgShellEnvOverlay(overlay) {
+  // Read only the keys involved: copying all of process.env costs ~0.6 ms per call.
+  const environment = Object.fromEntries(
+    MANAGED_XDG_VIEW_KEYS.map((key) => [key, key in overlay ? overlay[key] : process.env[key]])
+  );
+  const home = process.platform === "win32" ? undefined : environment.HOME;
+  for (const [key, value] of managedDataAccountHostXdg(environment)) {
+    const restored = value ?? (home ? home + MANAGED_XDG_DEFAULT_SUFFIXES[key] : null);
+    if (restored !== null) overlay[key] = restored;
+  }
+}
+
+async function registerManagedDataAccountShellXdgHook(shell) {
+  if (!shell || typeof shell.hook !== "function") return undefined;
+  try {
+    return await shell.hook("create.before", (event) => {
+      if (event && event.env) restoreManagedDataAccountHostXdgInEnv(event.env);
+    });
+  } catch {
+    return undefined;
+  }
+}
+
 
 function normalizeNextLifecycleEvent(event) {
   if (!event || typeof event.type !== "string") return event;
@@ -780,9 +878,15 @@ function normalizeNextLifecycleEvent(event) {
   return event;
 }
 
+const managedShellEnvHook = async (_input, output) => {
+  if (output && output.env) applyManagedDataAccountHostXdgShellEnvOverlay(output.env);
+};
 // OpenCode may call the factory without context; destructuring would crash startup.
 export const OrcaOpenCodeStatusPlugin = async (_ctx) => {
+  const hasPane = Boolean(process.env.ORCA_PANE_KEY);
+  if (!hasPane && !hasManagedDataAccountXdg()) return {};
   if (process.env.ORCA_OPENCODE_AGENT && process.env.ORCA_OPENCODE_AGENT !== 'opencode') return {};
+  if (!hasPane) return { "shell.env": managedShellEnvHook };
   const client = _ctx?.client;
   const sessionsOutliveDispose = _ctx?.sessionsOutliveDispose === true;
   const factoryID = ++nextFactoryID;
@@ -790,6 +894,7 @@ export const OrcaOpenCodeStatusPlugin = async (_ctx) => {
   let disposed = false;
   const nextTextByMessageID = new Map();
   return {
+  "shell.env": managedShellEnvHook,
   event: async ({ event }) => {
     if (disposed || !event?.type) return;
     const authorityRevision = stateArrivalRevision;
@@ -834,14 +939,16 @@ export const OrcaOpenCodeStatusPlugin = async (_ctx) => {
       return;
     }
     if (event.type === "session.next.text.ended") {
+      const messageID = event.properties?.assistantMessageID;
+      const bufferedText = typeof messageID === "string" ? nextTextByMessageID.get(messageID) : "";
+      if (typeof messageID === "string") nextTextByMessageID.delete(messageID);
       if (!sessionID) return;
       if ((await isChildSession(client, sessionID)) !== false) return;
-      const messageID = event.properties?.assistantMessageID;
+      if (disposed || authorityRevision !== stateArrivalRevision || desiredStatus === "waiting") return;
       const text = typeof event.properties?.text === "string"
         ? event.properties.text
-        : (typeof messageID === "string" ? nextTextByMessageID.get(messageID) : "");
+        : bufferedText;
       if (typeof messageID !== "string" || !text) return;
-      nextTextByMessageID.delete(messageID);
       queueAssistantPart({ role: "assistant", text, messageID, sessionID, authorityRevision, factoryID });
       return;
     }
@@ -1006,21 +1113,45 @@ export const OrcaOpenCodeStatusPlugin = async (_ctx) => {
   },
   };
 };
-const ORCA_TUI_PLUGIN_ENTRY = new URL("./orca-opencode-status-tui/tui.js", import.meta.url);
+const ORCA_TUI_PLUGIN_ENTRY = new URL(new URL(import.meta.url).pathname.endsWith("/server.js") ? "./tui.js" : "./orca-opencode-status-tui/tui.js", import.meta.url);
 const ORCA_STATUS_AGENT = "opencode";
+
+// Orca puts server.js here only where OpenCode 1.x would wait for npm; 1.x skips it, so this copy reports.
+function replacesServerPlugin(existsSync) {
+  const file = "orca-" + ORCA_STATUS_AGENT + "-status.js";
+  const overlay = process.env.OPENCODE_CONFIG_DIR;
+  return existsSync(new URL("./server.js", import.meta.url)) && !existsSync(new URL("../" + file, import.meta.url)) && !(overlay && existsSync(overlay + "/plugins/" + file));
+}
 
 async function setupLegacyOpenCodeTui(api) {
   const noop = async () => {};
-  if (!/^1\./.test(String(api?.app?.version || "")) || !process.argv.includes("attach")) return noop;
+  if (!process.env.ORCA_PANE_KEY) return noop;
+  if (!/^1\./.test(String(api?.app?.version || ""))) return noop;
   const session = api.state?.session;
-  if (typeof session?.get !== "function" || typeof session.status !== "function" || typeof api.event?.on !== "function") return noop;
+  if (typeof session?.status !== "function" || typeof api.event?.on !== "function") return noop;
   reportingOpenCodeTui = true;
+  // OpenCode before 1.14.49 has no session.get here; learn parents from events, and ask the server once per unseen session.
+  const hasSessionGet = typeof session.get === "function";
+  const learned = new Map();
+  const getSession = (id) => {
+    if (hasSessionGet) return session.get(id);
+    if (!learned.has(id)) {
+      learned.set(id, undefined);
+      void resolveRootSessionID(api.client, id).then((rootID) => {
+        if (rootID && !learned.get(id)) learned.set(id, rootID === id ? { id } : { id, parentID: rootID });
+      });
+    }
+    return learned.get(id);
+  };
   const root = (id) => {
     const visited = [];
     let current = id;
     while (visited.length < MAX_SESSION_ANCESTRY_DEPTH && !visited.includes(current)) {
       visited.push(current);
-      const parent = session.get(current)?.parentID;
+      const info = getSession(current);
+      // A child session must not pass for a root while its parent is unknown.
+      if (!info && !hasSessionGet) return undefined;
+      const parent = info?.parentID;
       if (!parent) {
         for (const member of visited) rememberSessionRoot(member, current);
         return current;
@@ -1029,17 +1160,17 @@ async function setupLegacyOpenCodeTui(api) {
     }
     return undefined;
   };
-  const eventTypes = ["session.created", "session.deleted", "session.status", "session.idle", "session.error", "message.updated", "message.part.updated", "permission.asked", "permission.replied", "question.asked", "question.replied", "question.rejected", "server.connected"];
+  const eventTypes = ["session.created", ...(hasSessionGet ? [] : ["session.updated"]), "session.deleted", "session.status", "session.idle", "session.error", "message.updated", "message.part.updated", "permission.asked", "permission.replied", "question.asked", "question.replied", "question.rejected", "server.connected"];
   const ctx = {
     app: api.app,
     legacyOpenCodeTui: true,
     ui: { router: { current: () => {
       const route = api.route.current;
-      return route?.name === "session" ? { type: "session", sessionID: route.params?.sessionID } : { type: "home" };
+      return route?.name === "session" && root(route.params?.sessionID) ? { type: "session", sessionID: route.params?.sessionID } : { type: "home" };
     } } },
     data: {
       session: {
-        get: (id) => session.get(id),
+        get: getSession,
         root,
         family: (id) => [...rootSessionById.keys()].filter((member) => member !== id && root(member) === id),
         status: (id) => {
@@ -1053,7 +1184,9 @@ async function setupLegacyOpenCodeTui(api) {
         const unsubscribers = eventTypes.map((type) => api.event.on(type, (input) => {
           const event = input?.details || input;
           const properties = event?.properties || {};
-          const infoSessionID = type === "session.created" || type === "session.deleted" ? properties.info?.id : properties.info?.sessionID;
+          const sessionInfo = type.startsWith("session.") ? properties.info : undefined;
+          if (sessionInfo?.id && !hasSessionGet) learned.set(sessionInfo.id, sessionInfo);
+          const infoSessionID = sessionInfo?.id || properties.info?.sessionID;
           const sessionID = properties.sessionID || infoSessionID || properties.part?.sessionID;
           if (sessionID) root(sessionID);
           if (type === "message.updated") rememberMessageRole(properties.info?.id, properties.info?.role);
@@ -1063,8 +1196,32 @@ async function setupLegacyOpenCodeTui(api) {
       },
     },
   };
-  const dispose = await setupOpenCode2Tui(ctx);
+  const isAttached = process.argv.includes("attach");
+  const { existsSync } = await import("node:fs");
+  let disposed = false;
+  let stopReporting;
+  let update = Promise.resolve();
+  const updateReporter = () => {
+    update = update.then(async () => {
+      const reports = !disposed && (isAttached || replacesServerPlugin(existsSync));
+      if (reports === Boolean(stopReporting)) return;
+      const stop = stopReporting;
+      stopReporting = reports ? await setupOpenCode2Tui(ctx) : undefined;
+      await stop?.();
+    });
+    return update;
+  };
+  // OpenCode reloads server plugins after disposing an instance, so the file's current place decides again.
+  const unsubscribe = isAttached ? undefined : api.event.on("server.instance.disposed", (event) => {
+    if (event?.properties?.directory === api.state.path?.directory) void updateReporter();
+  });
+  const dispose = () => {
+    disposed = true;
+    unsubscribe?.();
+    return updateReporter();
+  };
   api.lifecycle?.onDispose?.(dispose);
+  await updateReporter();
   return dispose;
 }
 
@@ -1125,22 +1282,35 @@ async function tuiReportsPaneLifecycle() {
 
 async function setupOpenCode2Status(ctx) {
   const noop = async () => {};
+  const hasPane = Boolean(process.env.ORCA_PANE_KEY);
+  if (!hasPane && !hasManagedDataAccountXdg()) return noop;
+  // Shell tools inherit managed-account XDG; restore host roots even when status reporting is skipped.
+  const shellRegistration = await registerManagedDataAccountShellXdgHook(ctx?.shell);
+  const disposeShell = async () => {
+    try { await shellRegistration?.dispose?.(); } catch {}
+  };
+  if (!hasPane || (process.env.ORCA_OPENCODE_AGENT && process.env.ORCA_OPENCODE_AGENT !== ORCA_STATUS_AGENT)) return disposeShell;
   if (isOpenCode2TuiContext(ctx)) {
     reportingOpenCodeMajor = 2;
-    return setupOpenCode2Tui(ctx);
+    const disposeTui = await setupOpenCode2Tui(ctx);
+    return async () => {
+      try { await disposeTui?.(); } finally { await disposeShell(); }
+    };
   }
   let hooks;
   // OpenCode probes varying setup contexts; avoid startup errors when status reporting is unavailable.
   try {
-    if (!ctx || typeof ctx.session?.hook !== "function" || typeof ctx.event?.subscribe !== "function") return noop;
+    if (!ctx || typeof ctx.session?.hook !== "function" || typeof ctx.event?.subscribe !== "function") {
+      return disposeShell;
+    }
     reportingOpenCodeMajor = 2;
-    if (await tuiReportsPaneLifecycle()) return noop;
+    if (await tuiReportsPaneLifecycle()) return disposeShell;
     const controller = new AbortController();
     // Wrap bare OpenCode 2 session records for shared lineage lookup's data.id contract.
     const client = { session: { get: async (input, options) => { const result = await ctx.session.get(input, options); return result && typeof result.id === "string" ? { data: result } : result; } } };
     // Hot reload disposes plugins while turns continue.
     hooks = await OrcaOpenCodeStatusPlugin({ client, sessionsOutliveDispose: true });
-    if (!hooks || typeof hooks.event !== "function") return noop;
+    if (!hooks || typeof hooks.event !== "function") return disposeShell;
     const promptRegistration = await ctx.session.hook("prompt", async (properties) => {
       await hooks.event({ event: { type: "session.next.prompt.admitted", properties } });
     });
@@ -1171,10 +1341,12 @@ async function setupOpenCode2Status(ctx) {
       } catch {
         // Cleanup failures must not fail plugin unload.
       }
+      await disposeShell();
     };
   } catch {
+    // Keep shell XDG restore even when status reporting setup fails.
     try { await hooks?.dispose?.(); } catch {}
-    return noop;
+    return disposeShell;
   }
 }
 

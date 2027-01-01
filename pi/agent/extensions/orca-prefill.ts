@@ -1,5 +1,6 @@
 // @orca-managed-pi-extension
 export default function (pi) {
+  if (!process.env.ORCA_PANE_KEY) return
   pi.on('session_start', async (event, ctx) => {
     if (!process.env.ORCA_PANE_KEY || ctx?.hasUI === false) return
     if (event.reason !== 'startup') return
